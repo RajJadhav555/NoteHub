@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, FileText, Download, Star, Shield, ShieldAlert, Globe, Database, ExternalLink, ChevronDown, ChevronUp, BookOpen } from 'lucide-react/dist/esm/lucide-react';
-
-// API Configuration
-// @ts-ignore
-const API_BASE_URL = (import.meta.env && import.meta.env.VITE_API_URL) || '/api';
+import { API_BASE_URL, getAuthHeaders, sanitizeHtml } from '../config/env';
 
 // ─── Mini plagiarism sub-components (same as UploadModal) ───────────
 
@@ -176,7 +173,9 @@ function TextViewer({ url }: { url: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${url}${url.includes('?') ? '&' : '?'}inline=true`)
+    fetch(`${url}${url.includes('?') ? '&' : '?'}inline=true`, {
+      headers: getAuthHeaders(false)
+    })
       .then(res => {
         if (!res.ok) throw new Error('Failed to load file content');
         return res.text();
@@ -276,13 +275,15 @@ function HtmlViewer({ noteId }: { noteId: string | number }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/notes/${noteId}/html`)
+    fetch(`${API_BASE_URL}/notes/${noteId}/html`, {
+      headers: getAuthHeaders(false)
+    })
       .then(res => {
         if (!res.ok) throw new Error('Failed to convert document to HTML');
         return res.json();
       })
       .then(data => {
-        setContent(data.html);
+        setContent(sanitizeHtml(data.html || ''));
         setLoading(false);
       })
       .catch(err => {
@@ -308,7 +309,7 @@ function HtmlViewer({ noteId }: { noteId: string | number }) {
 
   return (
     <div className="h-full overflow-auto p-8 bg-white dark:bg-stone-900 text-stone-900 dark:text-white prose dark:prose-invert max-w-none">
-      <div dangerouslySetInnerHTML={{ __html: content || "" }} />
+      <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(content || "") }} />
     </div>
   );
 }
@@ -331,13 +332,10 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
       if (!userProfile?.id) { alert("Please login to rate notes."); return; }
       try {
           setIsSubmitting(true);
-          const token = sessionStorage.getItem('notehub_token');
-          const rateHeaders: Record<string,string> = { 'Content-Type': 'application/json' };
-          if (token) rateHeaders['Authorization'] = `Bearer ${token}`;
-          const res = await fetch(`/api/notes/${note.id}/rating`, {
+          const res = await fetch(`${API_BASE_URL}/notes/${note.id}/rating`, {
               method: 'POST',
-              headers: rateHeaders,
-              body: JSON.stringify({ userId: userProfile.id, rating: ratingValue })
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ rating: ratingValue })
           });
           if (res.ok) {
               const data = await res.json();

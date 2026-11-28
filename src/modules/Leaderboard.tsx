@@ -21,7 +21,7 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
   }, [initialLeaderboard]);
 
   useEffect(() => {
-    fetch('/api/leaderboard/department-war')
+    fetch(`${API_BASE_URL}/leaderboard/department-war`)
       .then(res => res.json())
       .then(data => setDepartmentWar(data))
       .catch(err => console.error("Dept War Fetch Error:", err));
@@ -39,31 +39,12 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
   const [searchTerm, setSearchTerm] = useState("");
 
   const handleScanComplete = (result) => {
-    const isAutoApproved = result.score >= 85 && result.plagiarism <= 10;
-    
-    // Create new note object
-    const newNote = {
-        id: Date.now(),
-        title: "New Gamified Upload", 
-        subject: "General", 
-        author: userProfile?.name || "Anonymous",
-        verified: isAutoApproved,
-        downloads: 0,
-        rating: 0,
-        likes: 0,
-        fileType: "PDF",
-        year: "First Year",
-        semester: "Semester 1",
-        course: "Computer Engineering" // Default
-    };
-
-    onAddNote(newNote); 
-
-    if (isAutoApproved) {
-        alert(`🎉 +5.5 Points! Your note was AUTO-APPROVED (Score: ${result.score}%). You've earned a Departmental Flare Bonus!`);
-    } else {
-        alert(`👍 +5.5 Points! Note uploaded. AI Score: ${result.score}%. Pending review. (Includes Flare Bonus!)`);
-    }
+    const isApproved = result.score >= 85 && result.plagiarism <= 10;
+    alert(
+      isApproved
+        ? `Scan Complete: Originality & AI Score ${result.score}%. Head to the Notes hub to publish your verified note!`
+        : `Scan Complete: AI Score ${result.score}%. Consider refining your notes before publishing.`
+    );
   };
 
   const nextRankPoints = leaderboard && leaderboard.length > 0 && userProfile.rank > 1 
@@ -231,7 +212,7 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
                 )
                 .map((user, index) => (
                   <div
-                    key={user.id}
+                    key={user.user_id ?? user.id ?? index}
                     className={`p-4 rounded-lg flex items-center justify-between transition group ${
                       user.name === userProfile.name
                         ? "bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-800"

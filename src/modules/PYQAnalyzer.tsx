@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Upload, FileText, Brain, AlertCircle, CheckCircle } from 'lucide-react';
+import { API_BASE_URL, getAuthHeaders } from '../config/env';
 
 export function PYQAnalyzer() {
     const [files, setFiles] = useState<File[]>([]);
@@ -58,10 +59,9 @@ export function PYQAnalyzer() {
             const formData = new FormData();
             files.forEach(file => formData.append('files', file));
 
-            // @ts-ignore
-            const API_BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
-            const response = await fetch(`${API_BASE}/pyq/analyze`, {
+            const response = await fetch(`${API_BASE_URL}/pyq/analyze`, {
                 method: 'POST',
+                headers: getAuthHeaders(false),
                 body: formData,
             });
 

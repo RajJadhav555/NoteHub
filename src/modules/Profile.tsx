@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { User, Mail, Book, Calendar, Award, Star, Save, Shield, Clock } from "lucide-react/dist/esm/lucide-react";
 import { usersAPI } from "../services/api";
+import { API_BASE_URL, getAuthHeaders } from "../config/env";
 
 export function ProfilePage({ userProfile, onProfileUpdate }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -21,8 +22,8 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
       try {
         const token = sessionStorage.getItem('notehub_token');
         if (!token) return;
-        const res = await fetch('/api/chat-history/recent/all', {
-          headers: { 'Authorization': `Bearer ${token}` }
+        const res = await fetch(`${API_BASE_URL}/chat-history/recent/all`, {
+          headers: getAuthHeaders(false)
         });
         if (res.ok) {
           const data = await res.json();
@@ -49,9 +50,9 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
       onProfileUpdate(updatedUser); // Update App.tsx state
       setMessage({ type: "success", text: "Profile updated successfully!" });
       setIsEditing(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Update failed:", error);
-      const errorMsg = error.response?.data?.message || error.response?.data?.error || "Failed to update profile.";
+      const errorMsg = error?.message || "Failed to update profile.";
       setMessage({ type: "error", text: errorMsg });
     } finally {
       setIsLoading(false);
@@ -72,8 +73,8 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
             <p className="text-stone-500 dark:text-stone-400 text-sm mb-4">{userProfile.email}</p>
             
             <div className="flex justify-center gap-2 mb-6">
-              <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-xs font-semibold rounded-full">
-                Student
+              <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-xs font-semibold rounded-full capitalize">
+                {userProfile.role || "Student"}
               </span>
               {userProfile.rank && (
                 <span className="px-3 py-1 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 text-xs font-semibold rounded-full flex items-center gap-1">
@@ -190,12 +191,9 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
                         // Small buffer to ensure browser memory is ready
                         await new Promise(r => setTimeout(r, 500));
 
-                        const res = await fetch('/api/users/verify-id', {
+                        const res = await fetch(`${API_BASE_URL}/users/verify-id`, {
                           method: 'POST',
-                          headers: { 
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${sessionStorage.getItem('notehub_token')}`
-                          },
+                          headers: getAuthHeaders(),
                           body: JSON.stringify({ files: encodedFiles })
                         });
                         
@@ -231,23 +229,27 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
               <Star className="w-5 h-5 text-yellow-500" /> Achievements
             </h3>
             <div className="space-y-3">
-              {/* Achievements */}
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-stone-50 dark:bg-stone-800/50">
+              {/* Dynamic Achievements based on user's actual stats */}
+              <div className={`flex items-center gap-3 p-3 rounded-xl ${(userProfile.verifiedNotes || 0) > 0 ? 'bg-green-50/70 dark:bg-green-900/10' : 'bg-stone-50 dark:bg-stone-800/50 opacity-60'}`}>
                 <div className="p-2 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-lg">
                   <Shield className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="text-sm font-semibold text-stone-900 dark:text-white">Verified Uploader</div>
-                  <div className="text-xs text-stone-500">First note approved</div>
+                  <div className="text-xs text-stone-500">
+                    {(userProfile.verifiedNotes || 0) > 0 ? `${userProfile.verifiedNotes} approved note(s)` : 'Upload & approve your first note'}
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-stone-50 dark:bg-stone-800/50">
+              <div className={`flex items-center gap-3 p-3 rounded-xl ${(userProfile.points || 0) >= 50 ? 'bg-blue-50/70 dark:bg-blue-900/10' : 'bg-stone-50 dark:bg-stone-800/50 opacity-60'}`}>
                 <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-lg">
                   <Clock className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-stone-900 dark:text-white">Early Bird</div>
-                  <div className="text-xs text-stone-500">Joined in first month</div>
+                  <div className="text-sm font-semibold text-stone-900 dark:text-white">Scholar Milestone</div>
+                  <div className="text-xs text-stone-500">
+                    {(userProfile.points || 0) >= 50 ? `${userProfile.points} points earned` : `Earn ${Math.max(0, 50 - (userProfile.points || 0))} more pts to unlock`}
+                  </div>
                 </div>
               </div>
             </div>

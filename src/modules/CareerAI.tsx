@@ -1,7 +1,6 @@
 import React, { useState, useRef } from "react";
 import ReactMarkdown from 'react-markdown';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
+import { API_BASE_URL, getAuthHeaders } from '../config/env';
 import {
   Brain,
   Sparkles,
@@ -35,10 +34,8 @@ export function CareerGuidance({ userProfile }) {
         const token = sessionStorage.getItem('notehub_token');
         if (!token) return;
         
-        const response = await fetch('/api/chat-history/career', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+        const response = await fetch(`${API_BASE_URL}/chat-history/career`, {
+          headers: getAuthHeaders(false)
         });
         
         if (response.ok) {
@@ -87,9 +84,9 @@ export function CareerGuidance({ userProfile }) {
       try {
         const token = sessionStorage.getItem('notehub_token');
         if (token) {
-          await fetch('/api/chat-history/career', {
+          await fetch(`${API_BASE_URL}/chat-history/career`, {
             method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
+            headers: getAuthHeaders(false)
           });
         }
         setMessages([
@@ -301,6 +298,11 @@ export function CareerGuidance({ userProfile }) {
       const originalOverflow = roadmapRef.current.style.overflow;
       roadmapRef.current.style.overflow = 'visible';
       
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf')
+      ]);
+
       const canvas = await html2canvas(roadmapRef.current, {
         scale: 1.5,
         useCORS: true,

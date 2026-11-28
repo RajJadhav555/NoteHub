@@ -11,11 +11,13 @@ export function LoginPage({ onLoginSuccess }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showResetNotice, setShowResetNotice] = useState(false);
 
   // Clear fields when toggling mode
   const toggleMode = () => {
     setIsSignup(!isSignup);
     setError("");
+    setShowResetNotice(false);
     setEmail("");
     setPassword("");
     setName("");
@@ -168,7 +170,18 @@ export function LoginPage({ onLoginSuccess }) {
 
           {!isSignup && (
             <div className="text-right">
-              <a href="#" className="text-xs text-indigo-400 hover:text-indigo-300">Forgot Password?</a>
+              <button
+                type="button"
+                onClick={() => setShowResetNotice((prev) => !prev)}
+                className="text-xs text-indigo-400 hover:text-indigo-300"
+              >
+                Forgot Password?
+              </button>
+              {showResetNotice && (
+                <p className="mt-2 text-left text-xs text-slate-300 bg-slate-800/80 border border-slate-700 rounded-lg p-2.5">
+                  You can sign in instantly with your linked Google account below, or contact your NoteHub administrator to reset your email password.
+                </p>
+              )}
             </div>
           )}
 

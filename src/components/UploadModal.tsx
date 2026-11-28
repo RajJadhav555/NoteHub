@@ -21,6 +21,7 @@ import {
   ShieldOff,
 } from 'lucide-react/dist/esm/lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
+import { API_BASE_URL, getAuthHeaders } from '../config/env';
 
 // Set worker source
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.js`;
@@ -431,8 +432,6 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
     if (files.length === 0) return;
     if (!formData.title.trim()) { alert("Please enter a title."); return; }
 
-    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
     try {
         setViewMode('scanning');
         setStatus("uploading");
@@ -440,8 +439,7 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
         
         // Phase 1: Uploading
         setScanPhase(1); 
-        setUploadProgress(15);
-        await wait(1200);
+        setUploadProgress(20);
 
         const data = new FormData();
         files.forEach(f => data.append("files", f));
@@ -455,32 +453,19 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
         data.append("uploaderName", finalName);
         data.append("uploaderId", userProfile?.id || "");
 
-        // Phase 2: Internal Plagiarism
+        // Phase 2: Originality & Plagiarism Analysis
         setScanPhase(2);
-        setUploadProgress(35);
-        await wait(1800);
+        setUploadProgress(45);
 
-        const token = sessionStorage.getItem('notehub_token');
-        const uploadHeaders: Record<string,string> = {};
-        if (token) uploadHeaders['Authorization'] = `Bearer ${token}`;
-        const apiPromise = fetch(`/api/notes/upload`, {
+        const response = await fetch(`${API_BASE_URL}/notes/upload`, {
             method: "POST",
-            headers: uploadHeaders,
+            headers: getAuthHeaders(false),
             body: data
         });
 
-        // Phase 3: Web-Source Deep Crawl
-        setScanPhase(3);
-        setUploadProgress(55);
-        await wait(3000);
-
-        // Phase 4: AI Context Verification
+        // Phase 4: Processing Server Verification Report
         setScanPhase(4);
-        setUploadProgress(75);
-        await wait(1800);
-
-        const response = await apiPromise;
-        setScanPhase(5);
+        setUploadProgress(85);
 
         if (!response.ok) {
             let errorText = "Upload failed";
@@ -548,13 +533,13 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
             } catch(e) {}
             setErrorMsg(reason);
             setViewMode('report');
-            setTimeout(() => { onUploadComplete(uploadedNote); }, 3000);
+            onUploadComplete?.(uploadedNote);
         } else {
             setScanPhase(5);
             setUploadProgress(100);
             setStatus("success");
             setViewMode('report');
-            setTimeout(() => { onUploadComplete(uploadedNote); }, 5000);
+            onUploadComplete?.(uploadedNote);
         }
     } catch (error) {
         setScanPhase(5);
@@ -594,12 +579,11 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
            </div>
            {(status === 'success' || status === 'error' || status === 'pending') && (
               <button onClick={() => { 
+                previewUrls.forEach((url) => URL.revokeObjectURL(url));
+                setPreviewUrls([]);
                 setViewMode('form'); 
                 setStatus('idle'); 
                 setPlagReport(null); 
-                if ((status === 'success' || status === 'pending') && aiResult) {
-                  onUploadComplete?.(aiResult);
-                }
                 onClose(); 
               }} className="px-6 py-2.5 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 rounded-xl text-sm font-semibold shadow-sm border border-stone-200 dark:border-stone-700 transition-all active:scale-95 flex items-center gap-2">
                 <X className="w-4 h-4" /> Close

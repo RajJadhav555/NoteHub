@@ -27,8 +27,3 @@
 
 - **Standardized Light Theme**: Removed dark mode to ensure a consistent, clean, and professional "NoteHub Light" aesthetic across all modules.
 - **Clean Interface**: Simplified navigation by removing theme toggles for a focused user experience.
-
-## 4. Visual Refresh ☀️
-
-- **Standardized Light Theme**: Removed dark mode to ensure a consistent, clean, and professional "NoteHub Light" aesthetic across all modules.
-- **Clean Interface**: Simplified navigation by removing theme toggles for a focused user experience.

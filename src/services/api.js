@@ -1,44 +1,12 @@
-// API Configuration
-export const API_BASE_URL = (import.meta.env && import.meta.env.VITE_API_URL) || 'https://rajdjadhav-notehub-backend.hf.space/api';
+import { API_BASE_URL, setAuthToken, getAuthToken, getAuthHeaders } from '../config/env';
 
-// In-memory token store fallback for native environments (Expo Go/React Native)
-let inMemoryToken = null;
-
-// Safe helper to set auth token (both sessionStorage and in-memory fallback)
-export const setAuthToken = (token) => {
-  inMemoryToken = token;
-  if (typeof window !== 'undefined' && window.sessionStorage) {
-    if (token) {
-      sessionStorage.setItem('notehub_token', token);
-    } else {
-      sessionStorage.removeItem('notehub_token');
-    }
-  }
-};
-
-// Safe helper to get auth token
-export const getAuthToken = () => {
-  if (inMemoryToken) return inMemoryToken;
-  if (typeof window !== 'undefined' && window.sessionStorage) {
-    return sessionStorage.getItem('notehub_token');
-  }
-  return null;
-};
-
-// Auth header helper — reads JWT from sessionStorage or in-memory store
-const getAuthHeaders = (includeContentType = true) => {
-  const token = getAuthToken();
-  const headers = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  if (includeContentType) headers['Content-Type'] = 'application/json';
-  return headers;
-};
+export { API_BASE_URL, setAuthToken, getAuthToken };
 
 // Notes API
 export const notesAPI = {
-  getVerifiedNotes: async () => {
+  getVerifiedNotes: async (limit = 100) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/notes`);
+      const response = await fetch(`${API_BASE_URL}/notes?limit=${limit}`);
       if (!response.ok) throw new Error('Failed to fetch notes');
       const data = await response.json();
       // Handle paginated response: { notes: [...], pagination: {...} }
@@ -49,9 +17,11 @@ export const notesAPI = {
     }
   },
 
-  getAllNotes: async () => {
+  getAllNotes: async (limit = 100) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/notes/all`);
+      const response = await fetch(`${API_BASE_URL}/notes/all?limit=${limit}`, {
+        headers: getAuthHeaders(false)
+      });
       if (!response.ok) throw new Error('Failed to fetch all notes');
       const data = await response.json();
       // Handle paginated response
@@ -147,8 +117,8 @@ export const notesAPI = {
 
   rateNote: async (id, rating) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/notes/${id}/rate`, {
-        method: 'PUT',
+      const response = await fetch(`${API_BASE_URL}/notes/${id}/rating`, {
+        method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ rating })
       });
@@ -156,6 +126,24 @@ export const notesAPI = {
       return await response.json();
     } catch (error) {
       console.error('Error rating note:', error);
+      throw error;
+    }
+  },
+
+  verifyNote: async (id, approved = true) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/notes/${id}/verify`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ verified: approved })
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to verify note');
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Error verifying note:', error);
       throw error;
     }
   },
@@ -179,7 +167,9 @@ export const notesAPI = {
 export const usersAPI = {
   getUserById: async (id) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${id}`);
+      const response = await fetch(`${API_BASE_URL}/users/${id}`, {
+        headers: getAuthHeaders(false)
+      });
       if (!response.ok) throw new Error('Failed to fetch user');
       return await response.json();
     } catch (error) {
@@ -190,7 +180,9 @@ export const usersAPI = {
 
   getUserByEmail: async (email) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/email/${email}`);
+      const response = await fetch(`${API_BASE_URL}/users/email/${email}`, {
+        headers: getAuthHeaders(false)
+      });
       if (!response.ok) throw new Error('Failed to fetch user');
       return await response.json();
     } catch (error) {
@@ -217,7 +209,9 @@ export const usersAPI = {
 
   getAllUsers: async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users`);
+      const response = await fetch(`${API_BASE_URL}/users`, {
+        headers: getAuthHeaders(false)
+      });
       if (!response.ok) throw new Error('Failed to fetch users');
       return await response.json();
     } catch (error) {
@@ -323,6 +317,20 @@ export const usersAPI = {
     } catch (error) {
       console.error('Failed to set offline status', error);
     }
+  },
+
+  logout: async () => {
+    try {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        keepalive: true
+      });
+    } catch (error) {
+      console.error('Failed to log out cleanly:', error);
+    } finally {
+      setAuthToken(null);
+    }
   }
 };
 
@@ -370,7 +378,9 @@ export const leaderboardAPI = {
 export const messagesAPI = {
   getGroupMessages: async (groupName) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages/group/${groupName}`);
+      const response = await fetch(`${API_BASE_URL}/messages/group/${groupName}`, {
+        headers: getAuthHeaders(false)
+      });
       if (!response.ok) throw new Error('Failed to fetch messages');
       return await response.json();
     } catch (error) {
@@ -396,7 +406,9 @@ export const messagesAPI = {
 
   getGroups: async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages/groups`);
+      const response = await fetch(`${API_BASE_URL}/messages/groups`, {
+        headers: getAuthHeaders(false)
+      });
       if (!response.ok) throw new Error('Failed to fetch groups');
       return await response.json();
     } catch (error) {

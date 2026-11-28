@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Brain, FileText, CheckCircle, Target, Sparkles, BookOpen, Clock, ArrowRight } from 'lucide-react';
+import { API_BASE_URL, getAuthHeaders } from '../config/env';
 
 export function AssessmentAI() {
   const [activeTab, setActiveTab] = useState('quiz'); // 'quiz' or 'exam'
@@ -19,6 +20,7 @@ export function AssessmentAI() {
   const [showResults, setShowResults] = useState(false);
   
   // Flashcard State
+  const [currentFlashcardIdx, setCurrentFlashcardIdx] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
 
   const handleGenerate = async () => {
@@ -33,16 +35,12 @@ export function AssessmentAI() {
     setExamData(null);
     
     try {
-      const endpoint = activeTab === 'quiz' ? '/api/assessments/quiz' : '/api/assessments/exam';
+      const endpoint = activeTab === 'quiz' ? '/assessments/quiz' : '/assessments/exam';
       const body = activeTab === 'quiz' ? { text: inputText, difficulty } : { text: inputText };
       
-      // @ts-ignore - Vite specific env vars
-      const API_BASE = import.meta.env?.VITE_API_BASE_URL || '';
-      const response = await fetch(`${API_BASE}${endpoint}`, {
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify(body),
       });
 
@@ -58,6 +56,7 @@ export function AssessmentAI() {
         setCurrentQuestionIdx(0);
         setSelectedAnswers({});
         setShowResults(false);
+        setCurrentFlashcardIdx(0);
         setShowAnswer(false);
       } else {
         setExamData(data);
@@ -206,7 +205,12 @@ export function AssessmentAI() {
                   {/* Flashcards Section */}
                   {quizData.flashcards && quizData.flashcards.length > 0 && (
                       <div className="bg-white dark:bg-stone-900/50 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 shadow-sm">
-                          <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-4 flex items-center gap-2"><BookOpen className="w-5 h-5 text-purple-500"/> Key Concept Flashcards</h3>
+                          <div className="flex items-center justify-between mb-4">
+                              <h3 className="text-lg font-bold text-stone-900 dark:text-white flex items-center gap-2"><BookOpen className="w-5 h-5 text-purple-500"/> Key Concept Flashcards</h3>
+                              <span className="text-xs font-semibold text-stone-500">
+                                  Card {currentFlashcardIdx + 1} of {quizData.flashcards.length}
+                              </span>
+                          </div>
                           <div 
                              onClick={() => setShowAnswer(!showAnswer)}
                              className="min-h-[200px] bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-100 dark:border-indigo-800 rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer hover:shadow-md transition-all group relative"
@@ -215,12 +219,36 @@ export function AssessmentAI() {
                                   {showAnswer ? 'Definition' : 'Concept'}
                               </div>
                               <h4 className="text-2xl font-bold text-stone-900 dark:text-white mb-2">
-                                 {showAnswer ? quizData.flashcards[0].back : quizData.flashcards[0].front}
+                                 {showAnswer ? quizData.flashcards[currentFlashcardIdx]?.back : quizData.flashcards[currentFlashcardIdx]?.front}
                               </h4>
                               <p className="text-stone-500 text-sm mt-4 flex items-center gap-1 opacity-50 group-hover:opacity-100 transition-opacity">
                                   Click to flip
                               </p>
                           </div>
+                          {quizData.flashcards.length > 1 && (
+                            <div className="flex justify-between items-center mt-4">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCurrentFlashcardIdx((prev) => (prev - 1 + quizData.flashcards.length) % quizData.flashcards.length);
+                                  setShowAnswer(false);
+                                }}
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300"
+                              >
+                                Previous Card
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCurrentFlashcardIdx((prev) => (prev + 1) % quizData.flashcards.length);
+                                  setShowAnswer(false);
+                                }}
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300"
+                              >
+                                Next Card
+                              </button>
+                            </div>
+                          )}
                       </div>
                   )}
 

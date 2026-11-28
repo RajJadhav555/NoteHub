@@ -20,6 +20,7 @@ import {
 import { UploadModal } from "../components/UploadModal";
 import { NotePreviewModal } from "../components/NotePreviewModal";
 import { API_BASE_URL } from "../services/api";
+import { getAuthHeaders } from "../config/env";
 
 export function NotesAIChatModal({ onClose }) {
     const [messages, setMessages] = useState([
@@ -44,10 +45,8 @@ export function NotesAIChatModal({ onClose }) {
         const token = sessionStorage.getItem('notehub_token');
         if (!token) return;
         
-        const response = await fetch('/api/chat-history/notes', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+        const response = await fetch(`${API_BASE_URL}/chat-history/notes`, {
+          headers: getAuthHeaders(false)
         });
         
         if (response.ok) {
@@ -80,9 +79,9 @@ export function NotesAIChatModal({ onClose }) {
       try {
         const token = sessionStorage.getItem('notehub_token');
         if (token) {
-          await fetch('/api/chat-history/notes', {
+          await fetch(`${API_BASE_URL}/chat-history/notes`, {
             method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
+            headers: getAuthHeaders(false)
           });
         }
         setMessages([

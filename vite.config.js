@@ -17,6 +17,17 @@ export default defineConfig({
     'global': 'globalThis',
     'process.env': {},
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          pdf: ['jspdf', 'html2canvas'],
+          realtime: ['socket.io-client', 'simple-peer'],
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

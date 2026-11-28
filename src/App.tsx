@@ -1,29 +1,37 @@
 import React from 'react';
 // @ts-ignore
-const { useState, useEffect, useRef } = React;
+const { useState, useEffect, useRef, Suspense, lazy } = React;
 // @ts-ignore
-import { BookOpen, Menu, X, Search, ChevronDown, Sun, Moon, GraduationCap, Shield } from 'lucide-react';
+import { BookOpen, Menu, X, ChevronDown, Sun, Moon } from 'lucide-react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { LoginPage } from './modules/Login';
 import { HomePage as LandingPage } from './modules/Home';
-import { NotesAIChatModal, VerifiedNotesPage } from './modules/Notes';
-import { CollaborationPage } from './modules/Collaborate';
-import { GamificationPage } from './modules/Leaderboard';
-import { CareerGuidance } from './modules/CareerAI';
-import { ProfilePage } from './modules/Profile';
-import { PYQAnalyzer } from './modules/PYQAnalyzer';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { io } from "socket.io-client";
+import { API_BASE_URL, SOCKET_URL, GOOGLE_CLIENT_ID, getAuthToken } from './config/env';
+
+const VerifiedNotesPage = lazy(() => import('./modules/Notes').then(m => ({ default: m.VerifiedNotesPage })));
+const CollaborationPage = lazy(() => import('./modules/Collaborate').then(m => ({ default: m.CollaborationPage })));
+const GamificationPage = lazy(() => import('./modules/Leaderboard').then(m => ({ default: m.GamificationPage })));
+const CareerGuidance = lazy(() => import('./modules/CareerAI').then(m => ({ default: m.CareerGuidance })));
+const ProfilePage = lazy(() => import('./modules/Profile').then(m => ({ default: m.ProfilePage })));
+const PYQAnalyzer = lazy(() => import('./modules/PYQAnalyzer').then(m => ({ default: m.PYQAnalyzer })));
+const AssessmentAI = lazy(() => import('./modules/AssessmentAI').then(m => ({ default: m.AssessmentAI })));
+const AdminModerationPage = lazy(() => import('./modules/AdminModeration').then(m => ({ default: m.AdminModerationPage })));
 
 import { 
   notesAPI, 
   usersAPI, 
   leaderboardAPI, 
-  messagesAPI,
-  careerAPI 
+  messagesAPI
 } from './services/api';
 
-const GOOGLE_CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || "245527865578-l4jhi8jvpt0hv7brfpughg3o1n3fp7lu.apps.googleusercontent.com";
+const ProtectedRoute = ({ isAllowed, redirectTo = '/login', children }: { isAllowed: boolean; redirectTo?: string; children: any }) => {
+  if (!isAllowed) {
+    return <Navigate to={redirectTo} replace />;
+  }
+  return children;
+};
 
 // Popup Modal for Visitor Access
 const LoginPromptModal = ({ isOpen, onClose, message, onLogin }) => {
@@ -77,7 +85,7 @@ export default function App() {
   const [showLoginMenu, setShowLoginMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(sessionStorage.getItem('notehub_user') && getAuthToken()));
   
   // Popup State
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -243,14 +251,11 @@ export default function App() {
 
   // Global Web Socket for real-time presence
   useEffect(() => {
-    if (!isLoggedIn || !(userProfile as any)?.id) return;
-    
-    const SOCKET_URL = window.location.hostname.includes('vercel.app') 
-        ? 'https://rajdjadhav-notehub-backend.hf.space'
-        // @ts-ignore
-        : API_BASE_URL.replace('/api', '');
+    const token = getAuthToken();
+    if (!isLoggedIn || !(userProfile as any)?.id || !token) return;
 
     const globalSocket = io(SOCKET_URL, {
+        auth: { token },
         query: { userId: (userProfile as any).id, userName: (userProfile as any).name },
         transports: ['websocket', 'polling']
     });
@@ -305,10 +310,8 @@ export default function App() {
     navigateTo('landing');
   };
 
-  const handleLogout = () => {
-    if (userProfile && (userProfile as any).id) {
-        usersAPI.setOffline((userProfile as any).id);
-    }
+  const handleLogout = async () => {
+    await usersAPI.logout();
     
     setIsLoggedIn(false);
     setUserProfile({
@@ -332,16 +335,22 @@ export default function App() {
     navigateTo('landing');
   };
 
-  const handleUploadNote = () => {
-     alert("Upload feature coming soon!");
+  const handleVerifyNote = async (noteId) => {
+    const updated = await notesAPI.verifyNote(noteId);
+    setNotes((prev) => prev.map((n) => n.id === noteId ? { ...n, verified: true, ...(updated || {}) } : n));
   };
 
-  const handleVerifyNote = (noteId) => {
-      alert(`Note ${noteId} verified! (Mock action)`);
-  };
-
-  const handleDownloadNote = (note) => {
-      alert(`Downloading ${note.title}...`);
+  const handleDownloadNote = async (note) => {
+    try {
+      if (note?.id) {
+        await notesAPI.downloadNote(note.id).catch(() => {});
+      }
+      if (note?.file_url) {
+        window.open(`${note.file_url}${note.file_url.includes('?') ? '&' : '?'}download=true`, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      console.error('Download error:', err);
+    }
   };
 
   const handleSendMessage = async (message) => {
@@ -382,6 +391,7 @@ export default function App() {
     { value: "5,000+", label: "Active Students" },
     { value: "4.9/5", label: "Average Rating" },
   ];
+    const isAdminUser = isLoggedIn && (userProfile as any)?.role === 'admin';
     const navItems = [
       { id: 'landing', label: 'Home', public: true },
       { id: 'notes', label: 'Notes', public: true },
@@ -389,12 +399,13 @@ export default function App() {
       { id: 'gamify', label: 'Leaderboard', public: false, prompt: "Compete with top students! Login to see your rank and earn badges." },
       { id: 'career', label: 'Career AI', public: false, prompt: "Get personalized career guidance! Login to unlock AI-powered insights." },
       { id: 'pyq', label: 'PYQ AI', public: false, prompt: "Analyze Previous Year Questions with AI! Login to access smart insights." },
-      { id: 'admin', label: 'Admin', public: false },
+      { id: 'assessments', label: 'Quiz AI', public: false, prompt: "Generate practice quizzes and flashcards! Login to access Assessment AI." },
+      ...(isAdminUser ? [{ id: 'admin', label: 'Admin', public: false }] : []),
     ];
 
     // Navigation handler to enforce login or show popup
     const handleNavigation = (item) => {
-      if (item.public || isLoggedIn || item.id === 'login' || item.id === 'admin') {
+      if (item.public || isLoggedIn || item.id === 'login') {
         navigateTo(item.id);
       } else {
         // Show Popup for restricted items
@@ -415,7 +426,6 @@ export default function App() {
             {/* Desktop Navigation */}
             <div className="hidden md:flex items-center space-x-1">
               {navItems.map((item) => {
-                 if (item.id === 'admin') return null; // Hide Admin from main nav
                  if (!item.public && !isLoggedIn) return null; // Hide restricted items for visitors
                  return (
                   <button
@@ -518,6 +528,33 @@ export default function App() {
                 );
               })}
               
+              {/* Auth Actions Mobile */}
+              <div className="border-t border-stone-100 dark:border-stone-800 mt-2 pt-2 space-y-1">
+                {!isLoggedIn ? (
+                  <button
+                    onClick={() => { navigateTo('login'); setIsMenuOpen(false); }}
+                    className="block w-full text-left px-3 py-2 rounded-lg text-base font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+                  >
+                    Login / Sign Up
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => { navigateTo('profile'); setIsMenuOpen(false); }}
+                      className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors"
+                    >
+                      Your Profile ({userProfile.name?.split(' ')[0] || 'User'})
+                    </button>
+                    <button
+                      onClick={() => { handleLogout(); setIsMenuOpen(false); }}
+                      className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    >
+                      Sign Out
+                    </button>
+                  </>
+                )}
+              </div>
+
               {/* Theme Toggle Mobile */}
               <button
                 onClick={() => { toggleTheme(); setIsMenuOpen(false); }}
@@ -589,17 +626,21 @@ export default function App() {
       <div className="min-h-screen bg-stone-50 dark:bg-stone-950">
         {renderNavigation()}
         
-        <Routes>
-          <Route path="/" element={<LandingPage isLoggedIn={isLoggedIn} userProfile={userProfile} onNoteClick={handleNoteClick} />} />
-          <Route path="/login" element={<LoginPage onLoginSuccess={handleLoginSuccess} />} />
-          <Route path="/profile" element={<ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} />} />
-          <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
-          <Route path="/collab" element={<CollaborationPage userProfile={userProfile} />} />
-          <Route path="/gamify" element={<GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} />} />
-          <Route path="/career" element={<CareerGuidance userProfile={userProfile} />} />
-          <Route path="/pyq" element={<PYQAnalyzer />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<div className="pt-28 pb-12 text-center text-stone-500 dark:text-stone-400 font-medium">Loading NoteHub workspace...</div>}>
+          <Routes>
+            <Route path="/" element={<LandingPage isLoggedIn={isLoggedIn} userProfile={userProfile} onNoteClick={handleNoteClick} />} />
+            <Route path="/login" element={<LoginPage onLoginSuccess={handleLoginSuccess} />} />
+            <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
+            <Route path="/profile" element={<ProtectedRoute isAllowed={isLoggedIn}><ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} /></ProtectedRoute>} />
+            <Route path="/collab" element={<ProtectedRoute isAllowed={isLoggedIn}><CollaborationPage userProfile={userProfile} /></ProtectedRoute>} />
+            <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} /></ProtectedRoute>} />
+            <Route path="/career" element={<ProtectedRoute isAllowed={isLoggedIn}><CareerGuidance userProfile={userProfile} /></ProtectedRoute>} />
+            <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
+            <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} /></ProtectedRoute>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
 
       
       {/* Login Prompt Modal */}

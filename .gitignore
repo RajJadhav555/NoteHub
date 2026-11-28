@@ -6,6 +6,8 @@
 # Dependencies
 node_modules/
 backend/node_modules/
+notehub-backend/node_modules/
+mobile/node_modules/
 
 # Build output
 dist/
@@ -13,6 +15,7 @@ dist/
 # Uploads (user content)
 uploads/
 backend/uploads/
+notehub-backend/uploads/
 
 # IDE
 .idea/
@@ -29,4 +32,4 @@ Thumbs.db
 .DS_Store
 
 .vercel
-.env*
+!.env.example

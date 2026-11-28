@@ -172,3 +172,104 @@ SELECT id, name,
 FROM users
 WHERE name IN ('Tushar Khandagale', 'Omkar Pokharkar', 'Raj Jadhav')
 ON CONFLICT DO NOTHING;
+
+-- Extended Schema Parity Columns & Feature Tables
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS current_session_token TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS id_card_hash TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_name TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_attempts INTEGER DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS department_last_changed TIMESTAMP;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS year TEXT;
+
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS file_hash TEXT;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS thumbnail_url TEXT;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS course TEXT;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS year TEXT;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS plagiarism_score INTEGER;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS plagiarism_details TEXT;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS verification_status VARCHAR(50) DEFAULT 'pending';
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS ai_verification_score INTEGER;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS verification_details TEXT;
+
+ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS theme_color VARCHAR(50) DEFAULT '#6366f1';
+ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS avatar_emoji VARCHAR(20) DEFAULT '📚';
+ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS is_private BOOLEAN DEFAULT false;
+ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS allow_member_invites BOOLEAN DEFAULT true;
+ALTER TABLE study_group_members ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT false;
+
+CREATE INDEX IF NOT EXISTS idx_notes_file_hash ON notes(file_hash);
+
+CREATE TABLE IF NOT EXISTS note_ratings (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(note_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS note_shingles (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  shingle_hashes TEXT,
+  text_length INTEGER,
+  winnow_fingerprints TEXT DEFAULT NULL,
+  sentence_hashes TEXT DEFAULT NULL,
+  paragraph_fingerprints TEXT DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(note_id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_history (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bot_type VARCHAR(50) NOT NULL,
+  role VARCHAR(50) NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS group_invites (
+  id SERIAL PRIMARY KEY,
+  group_id INTEGER NOT NULL REFERENCES study_groups(id) ON DELETE CASCADE,
+  inviter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invitee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status VARCHAR(20) DEFAULT 'pending',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(group_id, invitee_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_shared_notes (
+  id SERIAL PRIMARY KEY,
+  group_id INTEGER NOT NULL REFERENCES study_groups(id) ON DELETE CASCADE,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  pinned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  pinned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(group_id, note_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_goals (
+  id SERIAL PRIMARY KEY,
+  group_id INTEGER NOT NULL REFERENCES study_groups(id) ON DELETE CASCADE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  title VARCHAR(255) NOT NULL,
+  description TEXT,
+  assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  is_completed BOOLEAN DEFAULT false,
+  completed_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS group_meets (
+  id SERIAL PRIMARY KEY,
+  group_id INTEGER NOT NULL REFERENCES study_groups(id) ON DELETE CASCADE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  title VARCHAR(255) NOT NULL,
+  description TEXT,
+  scheduled_at TIMESTAMP NOT NULL,
+  duration_minutes INTEGER DEFAULT 60,
+  meet_type VARCHAR(50) DEFAULT 'study',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

@@ -12,6 +12,7 @@ import {
 import { Buffer } from 'buffer';
 
 import { NotePreviewModal } from "../components/NotePreviewModal";
+import { API_BASE_URL, SOCKET_URL, getAuthHeaders, getAuthToken } from "../config/env";
 
 // @ts-ignore
 import { io } from "socket.io-client";
@@ -48,8 +49,6 @@ if (typeof window !== 'undefined') {
     (window as any).process = (window as any).process || { env: { DEBUG: undefined }, nextTick: (cb: any) => setTimeout(cb, 0) };
     (window as any).Buffer = Buffer;
 }
-
-const API_BASE_URL = '/api';
 
 interface StudyGroup {
   id: number;
@@ -329,12 +328,8 @@ export function CollaborationPage({ userProfile }) {
 
   // Socket init
   useEffect(() => {
-    // @ts-ignore
-    const SOCKET_URL = window.location.hostname.includes('vercel.app') 
-        ? 'https://rajdjadhav-notehub-backend.hf.space'
-        : API_BASE_URL.replace('/api', '');
-
     socketRef.current = io(SOCKET_URL, {
+        auth: { token: getAuthToken() },
         query: { userId: userProfile?.id, userName: userProfile?.name },
         transports: ['websocket', 'polling']
     });
@@ -591,9 +586,9 @@ export function CollaborationPage({ userProfile }) {
                 socketRef.current.emit("send_message", sysMsg);
                 fetch(`${API_BASE_URL}/messages/send`, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: getAuthHeaders(),
                     body: JSON.stringify({
-                        userId: 0,
+                        isSystemMessage: true,
                         userName: "System",
                         message: sysMsg.message,
                         groupName: activeChannelRef.current
@@ -701,9 +696,9 @@ export function CollaborationPage({ userProfile }) {
       // Save it permanently
       fetch(`${API_BASE_URL}/messages/send`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders(),
           body: JSON.stringify({
-              userId: 0,
+              isSystemMessage: true,
               userName: "System",
               message: sysMsg.message,
               groupName: activeChannelRef.current
@@ -751,7 +746,7 @@ export function CollaborationPage({ userProfile }) {
 
   const loadStudyGroups = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/groups?userId=${userProfile?.id || -1}`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups`, { headers: getAuthHeaders(false) });
       if (res.ok) {
         const data = await res.json();
         setStudyGroups(data);
@@ -768,7 +763,7 @@ export function CollaborationPage({ userProfile }) {
 
   const loadOnlineCount = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/collaborators`);
+      const res = await fetch(`${API_BASE_URL}/users/collaborators`, { headers: getAuthHeaders(false) });
       if (res.ok) {
         const data = await res.json();
         const online = data.filter((u: any) => u.is_online && u.id !== userProfile?.id);
@@ -782,7 +777,7 @@ export function CollaborationPage({ userProfile }) {
 
   const loadChannelMessages = async (channel: string) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/messages/group/${channel}`);
+      const res = await fetch(`${API_BASE_URL}/messages/group/${encodeURIComponent(channel)}`, { headers: getAuthHeaders(false) });
       if (res.ok) {
         const data = await res.json();
         setChatCache(prev => {
@@ -821,21 +816,21 @@ export function CollaborationPage({ userProfile }) {
   // === NEW: Feature Data Loaders ===
   const loadLibrary = async (groupId: number) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/library`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/library`, { headers: getAuthHeaders(false) });
       if (res.ok) setLibraryNotes(await res.json());
     } catch (e) { console.error("Failed to load library", e); }
   };
 
   const loadGoals = async (groupId: number) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/goals`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/goals`, { headers: getAuthHeaders(false) });
       if (res.ok) setGroupGoals(await res.json());
     } catch (e) { console.error("Failed to load goals", e); }
   };
 
   const loadMeets = async (groupId: number) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/meets`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/meets`, { headers: getAuthHeaders(false) });
       if (res.ok) setGroupMeets(await res.json());
     } catch (e) { console.error("Failed to load meets", e); }
   };
@@ -872,7 +867,7 @@ export function CollaborationPage({ userProfile }) {
     const ag = studyGroups.find(g => g.name === activeChannel);
     if (!ag) return;
     try {
-      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/library/${noteId}`, { method: 'DELETE' });
+      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/library/${noteId}`, { method: 'DELETE', headers: getAuthHeaders(false) });
       loadLibrary(ag.id);
       } catch (err) { console.error(err); }
   };
@@ -925,8 +920,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: userProfile?.id, title: newGoalTitle, description: newGoalDesc, assignedTo: newGoalAssignee })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ title: newGoalTitle, description: newGoalDesc, assignedTo: newGoalAssignee })
       });
       setNewGoalTitle(''); setNewGoalDesc(''); setNewGoalAssignee(null); setShowAddGoalModal(false);
       loadGoals(ag.id);
@@ -939,7 +934,7 @@ export function CollaborationPage({ userProfile }) {
     try {
       await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ is_completed: !completed })
       });
       loadGoals(ag.id);
@@ -950,7 +945,7 @@ export function CollaborationPage({ userProfile }) {
     const ag = studyGroups.find(g => g.name === activeChannel);
     if (!ag) return;
     try {
-      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, { method: 'DELETE' });
+      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, { method: 'DELETE', headers: getAuthHeaders(false) });
       loadGoals(ag.id);
     } catch (e) { console.error("Failed to delete goal", e); }
   };
@@ -962,8 +957,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/meets`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: userProfile?.id, title: newMeetTitle, description: newMeetDesc, scheduledAt: newMeetDate, durationMinutes: newMeetDuration, meetType: newMeetType })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ title: newMeetTitle, description: newMeetDesc, scheduledAt: newMeetDate, durationMinutes: newMeetDuration, meetType: newMeetType })
       });
       setNewMeetTitle(''); setNewMeetDesc(''); setNewMeetDate(''); setShowAddMeetModal(false);
       loadMeets(ag.id);
@@ -974,7 +969,7 @@ export function CollaborationPage({ userProfile }) {
     const ag = studyGroups.find(g => g.name === activeChannel);
     if (!ag) return;
     try {
-      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/meets/${meetId}`, { method: 'DELETE' });
+      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/meets/${meetId}`, { method: 'DELETE', headers: getAuthHeaders(false) });
       loadMeets(ag.id);
     } catch (e) { console.error("Failed to delete meet", e); }
   };
@@ -986,8 +981,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/settings`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requesterId: userProfile?.id, theme_color: settingsTheme, avatar_emoji: settingsEmoji, is_private: settingsPrivate, allow_member_invites: settingsAllowInvites })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ theme_color: settingsTheme, avatar_emoji: settingsEmoji, is_private: settingsPrivate, allow_member_invites: settingsAllowInvites })
       });
       if (res.ok) {
         loadStudyGroups();
@@ -1005,8 +1000,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/members/${targetUserId}/role`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requesterId: userProfile?.id, is_admin: isAdmin })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ is_admin: isAdmin })
       });
       loadGroupMembers(ag.id);
     } catch (e) { alert('Failed to update member role.'); }
@@ -1061,9 +1056,9 @@ export function CollaborationPage({ userProfile }) {
                   try {
                       fetch(`${API_BASE_URL}/messages/send`, {
                           method: "POST",
-                          headers: { "Content-Type": "application/json" },
+                          headers: getAuthHeaders(),
                           body: JSON.stringify({
-                              userId: userProfile?.id || 0,
+                              isSystemMessage: true,
                               userName: "System",
                               message: msgText,
                               groupName: activeGroup.name,
@@ -1120,9 +1115,9 @@ export function CollaborationPage({ userProfile }) {
               try {
                   fetch(`${API_BASE_URL}/messages/send`, {
                       method: "POST",
-                      headers: { "Content-Type": "application/json" },
+                      headers: getAuthHeaders(),
                       body: JSON.stringify({
-                          userId: userProfile?.id || 0,
+                          isSystemMessage: true,
                           userName: "System",
                           message: msgText,
                           groupName: activeGroup.name,
@@ -1152,10 +1147,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       await fetch(`${API_BASE_URL}/messages/send`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
-          userId: userProfile?.id || 0,
-          userName: userProfile?.name || "Anonymous",
           message: newMessage,
           groupName: activeChannel,
         }),
@@ -1168,7 +1161,7 @@ export function CollaborationPage({ userProfile }) {
 
   const findPartners = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/partners`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/partners`, { headers: getAuthHeaders(false) });
       if (res.ok) {
         const partners: Partner[] = await res.json();
         
@@ -1426,12 +1419,11 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           name: newGroupName,
           description: `Study group for ${newGroupSubject || "general topics"}`,
           subject: newGroupSubject || "General",
-          creatorId: userProfile?.id || 0,
         }),
       });
       
@@ -1446,8 +1438,8 @@ export function CollaborationPage({ userProfile }) {
       if (selectedInvites.length > 0 && created.id) {
         await fetch(`${API_BASE_URL}/collaboration/groups/${created.id}/invite`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ requesterId: userProfile?.id || 0, userIds: selectedInvites }),
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ userIds: selectedInvites }),
         });
       }
       setShowCreateGroupModal(false);
@@ -1467,13 +1459,16 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/join`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: userProfile?.id || 0 }),
+          headers: getAuthHeaders(),
+          body: JSON.stringify({}),
       });
       if (res.ok) {
         if (socketRef.current) socketRef.current.emit("group_member_update", { groupId });
         loadStudyGroups();
         setActiveChannel(groupName);
+      } else {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || "Unable to join group.");
       }
     } catch (e) {
       alert("Failed to join group. Please try again.");
@@ -1485,10 +1480,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/help`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
-          userId: userProfile?.id || 0,
-          userName: userProfile?.name || "Anonymous",
           subject: helpSubject,
           message: helpMessage,
         }),
@@ -1509,28 +1502,28 @@ export function CollaborationPage({ userProfile }) {
 
   const loadGroupMembers = async (groupId: number) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/members`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/members`, { headers: getAuthHeaders(false) });
       if (res.ok) setGroupMembers(await res.json());
     } catch (e) { console.error("Failed to load group members", e); }
   };
 
   const loadAllStudents = async (groupId: number) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/students?excludeGroupId=${groupId}`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/students?excludeGroupId=${groupId}`, { headers: getAuthHeaders(false) });
       if (res.ok) setAllStudents(await res.json());
     } catch (e) { console.error("Failed to load students", e); }
   };
 
   const loadPendingGroupInvites = async (groupId: number) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/invites`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/invites`, { headers: getAuthHeaders(false) });
       if (res.ok) setPendingGroupInvites(await res.json());
     } catch (e) { console.error("Failed to load group invites", e); }
   };
 
   const loadMyPendingInvites = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/collaboration/invites/pending?userId=${userProfile?.id}`);
+      const res = await fetch(`${API_BASE_URL}/collaboration/invites/pending`, { headers: getAuthHeaders(false) });
       if (res.ok) setMyPendingInvites(await res.json());
     } catch (e) { console.error('Failed to load my invites', e); }
   };
@@ -1572,8 +1565,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${activeGroup.id}/invite`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requesterId: userProfile?.id || 0, userIds: selectedInvites }),
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ userIds: selectedInvites }),
       });
       if (res.ok) {
         setSelectedInvites([]);
@@ -1592,8 +1585,8 @@ export function CollaborationPage({ userProfile }) {
   const handleAcceptInvite = async (inviteId: number) => {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/invites/${inviteId}/accept`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: userProfile?.id }),
+        method: 'POST', headers: getAuthHeaders(),
+        body: JSON.stringify({}),
       });
       if (res.ok) { 
           if (socketRef.current) socketRef.current.emit("group_update");
@@ -1606,8 +1599,8 @@ export function CollaborationPage({ userProfile }) {
   const handleRejectInvite = async (inviteId: number) => {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/invites/${inviteId}/reject`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: userProfile?.id }),
+        method: 'POST', headers: getAuthHeaders(),
+        body: JSON.stringify({}),
       });
       if (res.ok) loadMyPendingInvites();
     } catch (e) { alert('Failed to reject invite.'); }
@@ -1617,8 +1610,8 @@ export function CollaborationPage({ userProfile }) {
     if (!emailToAdd.trim() || !activeGroup) return;
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${activeGroup.id}/add-member`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requesterId: userProfile?.id || 0, emailToAdd }),
+        method: "POST", headers: getAuthHeaders(),
+        body: JSON.stringify({ emailToAdd }),
       });
       const data = await res.json();
       if (res.ok) { 
@@ -1636,8 +1629,8 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${activeGroup.id}/kick`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requesterId: userProfile?.id || 0, targetUserId }),
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ targetUserId }),
       });
       if (res.ok) {
         if (socketRef.current) socketRef.current.emit("group_member_update", { groupId: activeGroup.id });
@@ -1657,8 +1650,7 @@ export function CollaborationPage({ userProfile }) {
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${activeGroup.id}`, {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requesterId: userProfile?.id || 0 }),
+        headers: getAuthHeaders(false),
       });
       if (res.ok) {
         setShowGroupAdminModal(false);
