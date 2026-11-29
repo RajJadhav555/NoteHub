@@ -97,7 +97,7 @@ function StudentDashboard({ userProfile, onNoteClick }) {
               <div className="flex-1 text-center sm:text-left relative z-10">
                 <h3 className="text-lg font-bold text-amber-900 dark:text-amber-100 mb-1">Boost Your Points! 🚀</h3>
                 <p className="text-sm text-amber-700 dark:text-amber-400 mb-4 leading-relaxed">
-                  Verify your student identity to unlock a **1.1x multiplier** on all points earned from note uploads.
+                  Verify your student identity to unlock a <strong>1.1x multiplier</strong> on all points earned from note uploads.
                 </p>
                 <button 
                   onClick={() => navigate('/profile')}
@@ -122,7 +122,7 @@ function StudentDashboard({ userProfile, onNoteClick }) {
                   <span className="inline-block animate-pulse w-2 h-2 rounded-full bg-green-500"></span>
                 </h3>
                 <p className="text-sm text-indigo-700 dark:text-indigo-400 mb-4 leading-relaxed">
-                  Your department is currently leading the **Departmental War**! Enjoy **+10% bonus points** on every activity.
+                  Your department is currently leading the <strong>Departmental War</strong>! Enjoy <strong>+10% bonus points</strong> on every activity.
                 </p>
                 <button 
                   onClick={() => navigate('/gamify')}
@@ -201,7 +201,7 @@ function StudentDashboard({ userProfile, onNoteClick }) {
             <Sparkles className="w-5 h-5 text-indigo-500" />
             Quick Actions
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <button
               onClick={() => navigate("/notes")}
               className="group p-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 hover:border-indigo-500 dark:hover:border-indigo-500 transition text-left shadow-sm hover:shadow-md"
@@ -457,107 +457,94 @@ export function HomePage({
   ];
 
   return (
-    <div className="bg-stone-50 dark:bg-stone-950 h-screen w-screen overflow-hidden fixed inset-0 z-0 pt-16">
-      {/* Horizontal Scroll Container */}
-      <div className="flex h-full w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth no-scrollbar">
+    <div className="bg-stone-50 dark:bg-stone-950 min-h-screen pt-16">
+      {/* SECTION 1: HERO */}
+      <section className="relative flex items-center justify-center px-4 sm:px-6 lg:px-8 py-24 md:py-36 overflow-hidden">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-gradient-to-b from-indigo-50/70 to-transparent dark:from-indigo-900/15 pointer-events-none" />
         
-        {/* SECTION 1: HERO */}
-        <section className="min-w-full h-full snap-center relative flex items-center justify-center px-4 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-gradient-to-b from-indigo-50/50 to-transparent dark:from-indigo-900/10 pointer-events-none" />
-          
-          <div className="max-w-7xl mx-auto relative z-10 text-center">
-            <h1 className="text-5xl md:text-7xl font-bold font-heading mb-6 leading-[1.1] text-stone-900 dark:text-white tracking-tight animate-fade-in-up">
-              Collaborate, Learn <br />& <span className="text-indigo-600 dark:text-indigo-500">Explore</span>
-            </h1>
+        <div className="max-w-7xl mx-auto relative z-10 text-center">
+          <h1 className="text-5xl md:text-7xl font-bold font-heading mb-6 leading-[1.1] text-stone-900 dark:text-white tracking-tight animate-fade-in-up">
+            Collaborate, Learn <br />& <span className="text-indigo-600 dark:text-indigo-500">Explore</span>
+          </h1>
 
-            <p className="text-xl text-stone-600 dark:text-stone-400 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up delay-100">
-              A unified platform for verified notes, real-time collaboration, and AI-driven learning guidance.
-            </p>
+          <p className="text-xl text-stone-600 dark:text-stone-400 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up delay-100">
+            A unified platform for verified notes, real-time collaboration, and AI-driven learning guidance.
+          </p>
 
-            <button
-              onClick={() => navigate("/notes")}
-              className="px-8 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 rounded-xl font-semibold shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/40 transition text-lg inline-flex items-center space-x-2 text-white animate-fade-in-up delay-200"
-            >
-              <span>Get Started</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
-            
-             <div className="absolute bottom-10 left-1/2 -translate-x-1/2 animate-bounce text-stone-400">
-                <div className="flex flex-col items-center gap-2">
-                    <span className="text-xs uppercase tracking-widest">Swipe</span>
-                    <ChevronRight className="w-6 h-6" />
+          <button
+            onClick={() => navigate("/notes")}
+            className="px-8 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 rounded-xl font-semibold shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/40 transition text-lg inline-flex items-center space-x-2 text-white animate-fade-in-up delay-200"
+          >
+            <span>Get Started</span>
+            <ArrowRight className="w-5 h-5" />
+          </button>
+        </div>
+      </section>
+
+      {/* SECTION 2: STATS */}
+      <section className="py-20 bg-white/70 dark:bg-stone-900/50 backdrop-blur-sm border-y border-stone-200 dark:border-stone-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <h2 className="text-center text-3xl font-bold font-heading mb-12 text-stone-900 dark:text-white">Our Impact</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+            {stats.map((stat, index) => (
+              <div key={index} className="text-center transform hover:scale-105 transition-transform duration-300">
+                <div className="text-5xl md:text-6xl font-bold font-heading text-indigo-600 dark:text-indigo-500 mb-3">
+                  {stat.value}
                 </div>
-            </div>
+                <div className="text-lg text-stone-600 dark:text-stone-300 font-medium">{stat.label}</div>
+              </div>
+            ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* SECTION 2: STATS */}
-        <section className="min-w-full h-full snap-center flex items-center justify-center bg-white/50 dark:bg-stone-900/50 backdrop-blur-sm border-x border-stone-200 dark:border-stone-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-            <h2 className="text-center text-3xl font-bold mb-16 text-stone-900 dark:text-white">Our Impact</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-              {stats.map((stat, index) => (
-                <div key={index} className="text-center transform hover:scale-110 transition-transform duration-300">
-                  <div className="text-5xl md:text-6xl font-bold font-heading text-indigo-600 dark:text-indigo-500 mb-4">
-                    {stat.value}
-                  </div>
-                  <div className="text-xl text-stone-600 dark:text-stone-300 font-medium">{stat.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 3: FEATURES */}
-        <section className="min-w-full h-full snap-center flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-stone-50 dark:bg-stone-950">
-          <div className="max-w-7xl mx-auto w-full">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-5xl font-bold font-heading text-stone-900 dark:text-white mb-6">
-                Why Choose NoteHub?
-              </h2>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-8">
-              {features.map((feature, i) => (
-                <div key={i} className="group p-8 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-indigo-500/50 hover:shadow-xl transition-all duration-300">
-                   <div className={`w-16 h-16 bg-gradient-to-br ${feature.color} rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform`}>
-                      <feature.icon className="w-8 h-8 text-white" />
-                  </div>
-                  <h3 className="text-xl font-bold text-stone-900 dark:text-white mb-3">{feature.title}</h3>
-                  <p className="text-stone-500 dark:text-stone-400 leading-relaxed">{feature.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 4: CTA */}
-        <section className="min-w-full h-full snap-center flex flex-col justify-center relative bg-indigo-600 dark:bg-indigo-900 text-white">
-          <div className="absolute top-0 left-0 w-full h-full bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 pointer-events-none"></div>
-          <div className="relative z-10 text-center px-4">
-            <h2 className="text-4xl md:text-6xl font-bold font-heading mb-8">
-              Ready to Transform Your Grades?
+      {/* SECTION 3: FEATURES */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-stone-50 dark:bg-stone-950">
+        <div className="max-w-7xl mx-auto w-full">
+          <div className="text-center mb-14">
+            <h2 className="text-3xl md:text-5xl font-bold font-heading text-stone-900 dark:text-white mb-4">
+              Why Choose NoteHub?
             </h2>
-             <p className="text-indigo-100 mb-12 text-xl max-w-2xl mx-auto">
-              Join thousands of students who are already using NoteHub to share knowledge and succeed.
-            </p>
-            <button
-              onClick={() => navigate("/notes")}
-              className="px-10 py-5 bg-white text-indigo-600 rounded-xl font-bold text-xl hover:bg-indigo-50 transition shadow-2xl inline-flex items-center gap-2 hover:-translate-y-1 transform duration-300"
-            >
-              Start Exploring <ArrowRight className="w-6 h-6" />
-            </button>
           </div>
-          
-           {/* Footer inside the last slide */}
-          <footer className="absolute bottom-0 left-0 right-0 py-6 text-center bg-black/10 backdrop-blur-sm">
-            <p className="text-white/60 text-sm">
-              © 2025-2026 NoteHub. Developed by SREIR's Samarth College of Engineering.
-            </p>
-          </footer>
-        </section>
 
-      </div>
+          <div className="grid md:grid-cols-3 gap-8">
+            {features.map((feature, i) => (
+              <div key={i} className="group p-8 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-indigo-500/50 hover:shadow-xl transition-all duration-300">
+                 <div className={`w-16 h-16 bg-gradient-to-br ${feature.color} rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform`}>
+                    <feature.icon className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-stone-900 dark:text-white mb-3">{feature.title}</h3>
+                <p className="text-stone-500 dark:text-stone-400 leading-relaxed">{feature.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4: CTA + FOOTER */}
+      <section className="py-24 relative bg-indigo-600 dark:bg-indigo-900 text-white overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_55%)] pointer-events-none"></div>
+        <div className="relative z-10 text-center px-4 max-w-4xl mx-auto">
+          <h2 className="text-4xl md:text-6xl font-bold font-heading mb-6">
+            Ready to Transform Your Grades?
+          </h2>
+           <p className="text-indigo-100 mb-10 text-xl max-w-2xl mx-auto">
+            Join thousands of students who are already using NoteHub to share knowledge and succeed.
+          </p>
+          <button
+            onClick={() => navigate("/notes")}
+            className="px-10 py-4 bg-white text-indigo-600 rounded-xl font-bold text-xl hover:bg-indigo-50 transition shadow-2xl inline-flex items-center gap-2 hover:-translate-y-1 transform duration-300"
+          >
+            Start Exploring <ArrowRight className="w-6 h-6" />
+          </button>
+        </div>
+      </section>
+
+      <footer className="py-6 text-center bg-indigo-700 dark:bg-indigo-950 border-t border-white/10">
+        <p className="text-white/80 text-sm">
+          © 2025-2026 NoteHub. Developed by SREIR's Samarth College of Engineering.
+        </p>
+      </footer>
     </div>
   );
 }

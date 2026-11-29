@@ -21,8 +21,10 @@ import { UploadModal } from "../components/UploadModal";
 import { NotePreviewModal } from "../components/NotePreviewModal";
 import { API_BASE_URL } from "../services/api";
 import { getAuthHeaders } from "../config/env";
+import { useToast } from "../components/ToastProvider";
 
 export function NotesAIChatModal({ onClose }) {
+    const { confirm } = useToast();
     const [messages, setMessages] = useState([
     {
       text: "Hello! I've read all the verified notes. Ask me anything about them!",
@@ -75,7 +77,13 @@ export function NotesAIChatModal({ onClose }) {
   }, []);
 
   const clearChat = async () => {
-    if (window.confirm("Are you sure you want to clear your Notes AI chat history?")) {
+    const ok = await confirm({
+      title: "Clear Chat History",
+      message: "Are you sure you want to clear your Notes AI chat history?",
+      confirmText: "Clear",
+      danger: true,
+    });
+    if (ok) {
       try {
         const token = sessionStorage.getItem('notehub_token');
         if (token) {
@@ -246,6 +254,7 @@ export function NotesAIChatModal({ onClose }) {
 }
 
 export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, onAddNote, onDeleteNote, onRateUpdate, initialNote, onClearInitialNote, refreshUserProfile }) {
+  const { toast, confirm } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterVerified, setFilterVerified] = useState("all");
   const [showAIModal, setShowAIModal] = useState(false);
@@ -288,13 +297,13 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
             body: JSON.stringify({ userId: userProfile?.id || 0, noteId: pinningNote.id })
         });
         if (res.ok) {
-            alert(`✅ Note successfully pinned to ${groupName}!`);
+            toast.success(`Note successfully pinned to ${groupName}!`);
             setPinningNote(null);
         } else {
-            alert('Failed to pin note. Please try again.');
+            toast.error('Failed to pin note. Please try again.');
         }
     } catch (e) {
-        alert('Failed to pin note. Please try again.');
+        toast.error('Failed to pin note. Please try again.');
     } finally {
         setIsPinning(false);
     }
@@ -311,7 +320,13 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
 
   
   const handleDelete = async (note) => {
-      if (!confirm("Are you sure you want to delete this note?")) return;
+      const ok = await confirm({
+        title: "Delete Note",
+        message: "Are you sure you want to delete this note?",
+        confirmText: "Delete",
+        danger: true,
+      });
+      if (!ok) return;
       
       try {
           const token = sessionStorage.getItem('notehub_token');
@@ -325,13 +340,14 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
           
           if (response.ok) {
               onDeleteNote(note.id);
+              toast.success("Note deleted");
           } else {
               const err = await response.json();
-              alert(err.error || "Failed to delete note");
+              toast.error(err.error || "Failed to delete note");
           }
       } catch (e) {
           console.error(e);
-          alert("Error deleting note");
+          toast.error("Error deleting note");
       }
   };
 
@@ -434,7 +450,7 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
               )}
               
               <button
-                onClick={() => isVisitor ? alert("Please log in to use the Notes AI Assistant.") : setShowAIModal(true)}
+                onClick={() => isVisitor ? toast.info("Please log in to use the Notes AI Assistant.") : setShowAIModal(true)}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition font-medium flex items-center space-x-2 shadow-sm"
               >
                 <Sparkles className="w-4 h-4" />

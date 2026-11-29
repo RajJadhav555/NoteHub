@@ -66,9 +66,18 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
         {/* Left Column: Stats & Identity */}
         <div className="space-y-6">
           <div className="bg-white dark:bg-stone-900 rounded-2xl p-6 shadow-sm border border-stone-200 dark:border-stone-800 text-center">
-            <div className="w-24 h-24 bg-indigo-100 dark:bg-indigo-900/30 rounded-full mx-auto flex items-center justify-center text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-4">
-              {userProfile.name ? userProfile.name[0] : "U"}
-            </div>
+            {userProfile.picture ? (
+              <img
+                src={userProfile.picture}
+                alt={userProfile.name || "Avatar"}
+                referrerPolicy="no-referrer"
+                className="w-24 h-24 rounded-full mx-auto object-cover border-2 border-indigo-200 dark:border-indigo-800 mb-4"
+              />
+            ) : (
+              <div className="w-24 h-24 bg-indigo-100 dark:bg-indigo-900/30 rounded-full mx-auto flex items-center justify-center text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-4">
+                {userProfile.name ? userProfile.name[0] : "U"}
+              </div>
+            )}
             <h2 className="text-xl font-bold text-stone-900 dark:text-white mb-1">{userProfile.name}</h2>
             <p className="text-stone-500 dark:text-stone-400 text-sm mb-4">{userProfile.email}</p>
             
@@ -76,7 +85,7 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
               <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-xs font-semibold rounded-full capitalize">
                 {userProfile.role || "Student"}
               </span>
-              {userProfile.rank && (
+              {Number(userProfile.rank) > 0 && (
                 <span className="px-3 py-1 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 text-xs font-semibold rounded-full flex items-center gap-1">
                   <Award className="w-3 h-3" /> Rank #{userProfile.rank}
                 </span>
@@ -92,7 +101,7 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
               </div>
               <div>
                 <div className="text-2xl font-bold text-stone-900 dark:text-white">
-                  {userProfile.verifiedNotes || 0}
+                  {userProfile.verifiedNotes ?? userProfile.verified_notes ?? 0}
                 </div>
                 <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">Verified Notes</div>
               </div>
@@ -356,8 +365,15 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
                       disabled={!isEditing}
                       value={formData.year || ""}
                       onChange={(e) => {
-                         // Reset semester when year changes to avoid invalid combinations
-                         setFormData({ ...formData, year: e.target.value, semester: "" });
+                         const nextYear = e.target.value;
+                         const validByYear: Record<string, string[]> = {
+                           "First Year": ["Semester 1", "Semester 2"],
+                           "Second Year": ["Semester 3", "Semester 4"],
+                           "Third Year": ["Semester 5", "Semester 6"],
+                           "Final Year": ["Semester 7", "Semester 8"],
+                         };
+                         const keepSem = (validByYear[nextYear] || []).includes(formData.semester);
+                         setFormData({ ...formData, year: nextYear, semester: keepSem ? formData.semester : "" });
                       }}
                       className="w-full pl-10 pr-4 py-3 bg-stone-50 dark:bg-stone-950/50 border border-stone-200 dark:border-stone-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-70 disabled:cursor-not-allowed transition appearance-none"
                     >

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react/dist/esm/lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { API_BASE_URL, getAuthHeaders } from '../config/env';
+import { useToast } from './ToastProvider';
 
 // Set worker source
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.js`;
@@ -315,6 +316,7 @@ function PlagiarismReportCard({ plagData }: { plagData: any }) {
 // ─────────────────────────────────────────────────────────────────────
 
 export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) {
+  const { toast } = useToast();
   const [files, setFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [thumbnailBlob, setThumbnailBlob] = useState(null);
@@ -430,7 +432,7 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
 
   const handleUpload = async () => {
     if (files.length === 0) return;
-    if (!formData.title.trim()) { alert("Please enter a title."); return; }
+    if (!formData.title.trim()) { toast.warning("Please enter a title."); return; }
 
     try {
         setViewMode('scanning');

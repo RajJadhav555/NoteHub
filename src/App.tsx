@@ -9,6 +9,7 @@ import { HomePage as LandingPage } from './modules/Home';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { io } from "socket.io-client";
 import { API_BASE_URL, SOCKET_URL, GOOGLE_CLIENT_ID, getAuthToken } from './config/env';
+import ErrorBoundary from './components/ErrorBoundary';
 
 const VerifiedNotesPage = lazy(() => import('./modules/Notes').then(m => ({ default: m.VerifiedNotesPage })));
 const CollaborationPage = lazy(() => import('./modules/Collaborate').then(m => ({ default: m.CollaborationPage })));
@@ -150,77 +151,82 @@ export default function App() {
 
 
   // Fetch initial data & restore session
-  useEffect(() => {
-    const fetchInitialData = async () => {
-      try {
-        setIsLoading(true);
-        const [fetchedNotes, fetchedLeaderboard] = await Promise.all([
-          notesAPI.getAllNotes(),
-          leaderboardAPI.getLeaderboard()
-        ]);
-        
-        setNotes(fetchedNotes || []);
-        setLeaderboard(fetchedLeaderboard || []);
-        
-        // Restore session from sessionStorage
-        const storedUser = sessionStorage.getItem('notehub_user');
-        if (storedUser) {
-          try {
-            const parsedUser = JSON.parse(storedUser);
+  const loadInitialData = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const [fetchedNotes, fetchedLeaderboard] = await Promise.all([
+        notesAPI.getAllNotes(),
+        leaderboardAPI.getLeaderboard()
+      ]);
+      
+      setNotes(fetchedNotes || []);
+      setLeaderboard(fetchedLeaderboard || []);
+      
+      // Restore session from sessionStorage
+      const storedUser = sessionStorage.getItem('notehub_user');
+      if (storedUser) {
+        try {
+          const parsedUser = JSON.parse(storedUser);
 
-            // Find this user's live rank in the leaderboard data we just fetched
-            const liveEntry = (fetchedLeaderboard || []).find(
-              (u: any) => String(u.user_id) === String(parsedUser.id)
-            );
-            const liveRank = liveEntry ? Number(liveEntry.rank) : (parsedUser.rank || 0);
-            const livePoints = liveEntry ? Number(liveEntry.points) : (parsedUser.points || 0);
-            const liveUploads = liveEntry ? Number(liveEntry.uploads) : (parsedUser.uploads || 0);
+          const liveEntry = (fetchedLeaderboard || []).find(
+            (u: any) => String(u.user_id) === String(parsedUser.id)
+          );
+          const liveRank = liveEntry ? Number(liveEntry.rank) : (parsedUser.rank || 0);
+          const livePoints = liveEntry ? Number(liveEntry.points) : (parsedUser.points || 0);
+          const liveUploads = liveEntry ? Number(liveEntry.uploads) : (parsedUser.uploads || 0);
 
-            // 1. Set initial state from storage + live rank for immediate UI
-            setUserProfile({ ...defaultUser, ...parsedUser, rank: liveRank, points: livePoints, uploads: liveUploads });
-            setIsLoggedIn(true);
+          setUserProfile({ ...defaultUser, ...parsedUser, rank: liveRank, points: livePoints, uploads: liveUploads });
+          setIsLoggedIn(true);
 
-            // 2. Fetch fresh profile data in background and re-apply live rank
-            if (parsedUser.id) {
-               usersAPI.getUserById(parsedUser.id)
-                  .then(freshUser => {
-                      if (freshUser) {
-                          // Re-find rank in case leaderboard changed
-                          const updatedEntry = (fetchedLeaderboard || []).find(
-                            (u: any) => String(u.user_id) === String(parsedUser.id)
-                          );
-                          const freshRank = updatedEntry ? Number(updatedEntry.rank) : liveRank;
-                          const freshPoints = updatedEntry ? Number(updatedEntry.points) : freshUser.points || 0;
-                          const freshUploads = updatedEntry ? Number(updatedEntry.uploads) : freshUser.uploads || 0;
+          if (parsedUser.id) {
+             usersAPI.getUserById(parsedUser.id)
+                .then(freshUser => {
+                    if (freshUser) {
+                        const updatedEntry = (fetchedLeaderboard || []).find(
+                          (u: any) => String(u.user_id) === String(parsedUser.id)
+                        );
+                        const freshRank = updatedEntry ? Number(updatedEntry.rank) : liveRank;
+                        const freshPoints = updatedEntry ? Number(updatedEntry.points) : freshUser.points || 0;
+                        const freshUploads = updatedEntry ? Number(updatedEntry.uploads) : freshUser.uploads || 0;
 
-                          const mergedUser = { ...freshUser, rank: freshRank, points: freshPoints, uploads: freshUploads };
-                          setUserProfile(mergedUser);
-                          sessionStorage.setItem('notehub_user', JSON.stringify(mergedUser));
-                      }
-                  })
-                  .catch(err => console.error("Failed to refresh user stats:", err));
-            }
-
-          } catch (e) {
-            console.error("Failed to parse stored user", e);
-            sessionStorage.removeItem('notehub_user');
-            setUserProfile(defaultUser);
-            setIsLoggedIn(false);
+                        const mergedUser = { ...freshUser, rank: freshRank, points: freshPoints, uploads: freshUploads };
+                        setUserProfile(mergedUser);
+                        sessionStorage.setItem('notehub_user', JSON.stringify(mergedUser));
+                    }
+                })
+                .catch(err => {
+                    console.error("Failed to refresh user stats:", err);
+                    if (err?.status === 401 || /401|expired|revoked|invalid token/i.test(String(err?.message || ''))) {
+                      sessionStorage.removeItem('notehub_user');
+                      sessionStorage.removeItem('notehub_token');
+                      sessionStorage.removeItem('notehub_session_token');
+                      setUserProfile(defaultUser);
+                      setIsLoggedIn(false);
+                    }
+                });
           }
-        } else {
-            // Ensure clean state
-            setUserProfile(defaultUser);
-            setIsLoggedIn(false);
-        }
-      } catch (err) {
-        console.error("Failed to load data:", err);
-        setError("Failed to load application data. Please ensure backend is running.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
 
-    fetchInitialData();
+        } catch (e) {
+          console.error("Failed to parse stored user", e);
+          sessionStorage.removeItem('notehub_user');
+          setUserProfile(defaultUser);
+          setIsLoggedIn(false);
+        }
+      } else {
+          setUserProfile(defaultUser);
+          setIsLoggedIn(false);
+      }
+    } catch (err) {
+      console.error("Failed to load data:", err);
+      setError("Failed to load application data. Please check your connection and try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadInitialData();
 
     // Poll leaderboard every 15 seconds so active status dynamically changes
     const pollLeaderboard = async () => {
@@ -240,8 +246,9 @@ export default function App() {
     if (!isLoggedIn || !(userProfile as any)?.id) return;
 
     const sendPulse = () => {
+       const sessionToken = sessionStorage.getItem('notehub_session_token') || (userProfile as any).current_session_token || null;
        // @ts-ignore
-       usersAPI.sendHeartbeat((userProfile as any).id, (userProfile as any).current_session_token || null);
+       usersAPI.sendHeartbeat((userProfile as any).id, sessionToken);
     };
 
     sendPulse(); // Immediate pulse
@@ -431,7 +438,7 @@ export default function App() {
                   <button
                     key={item.id}
                     onClick={() => handleNavigation(item)}
-                    className={`px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
+                    className={`px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-all duration-200 ${
                       (location.pathname === '/' && item.id === 'landing') || (location.pathname === `/${item.id}`) ? activeLinkClass : inactiveLinkClass
                     }`}
                   >
@@ -574,7 +581,9 @@ export default function App() {
   };
 
   const handleProfileUpdate = (updatedUser) => {
-    setUserProfile({ ...userProfile, ...updatedUser });
+    const merged = { ...userProfile, ...updatedUser };
+    setUserProfile(merged);
+    sessionStorage.setItem('notehub_user', JSON.stringify(merged));
   };
 
   const handleAddNote = (newNote) => {
@@ -625,22 +634,39 @@ export default function App() {
     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <div className="min-h-screen bg-stone-50 dark:bg-stone-950">
         {renderNavigation()}
+
+        {error && (
+          <div className="pt-20 px-4 max-w-7xl mx-auto">
+            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-4 py-3 flex items-center justify-between gap-4 text-sm text-red-700 dark:text-red-300">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={loadInitialData}
+                className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shrink-0 transition"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
         
-        <Suspense fallback={<div className="pt-28 pb-12 text-center text-stone-500 dark:text-stone-400 font-medium">Loading NoteHub workspace...</div>}>
-          <Routes>
-            <Route path="/" element={<LandingPage isLoggedIn={isLoggedIn} userProfile={userProfile} onNoteClick={handleNoteClick} />} />
-            <Route path="/login" element={<LoginPage onLoginSuccess={handleLoginSuccess} />} />
-            <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
-            <Route path="/profile" element={<ProtectedRoute isAllowed={isLoggedIn}><ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} /></ProtectedRoute>} />
-            <Route path="/collab" element={<ProtectedRoute isAllowed={isLoggedIn}><CollaborationPage userProfile={userProfile} /></ProtectedRoute>} />
-            <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} /></ProtectedRoute>} />
-            <Route path="/career" element={<ProtectedRoute isAllowed={isLoggedIn}><CareerGuidance userProfile={userProfile} /></ProtectedRoute>} />
-            <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
-            <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} /></ProtectedRoute>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<div className="pt-28 pb-12 text-center text-stone-500 dark:text-stone-400 font-medium">Loading NoteHub workspace...</div>}>
+            <Routes>
+              <Route path="/" element={<LandingPage isLoggedIn={isLoggedIn} userProfile={userProfile} onNoteClick={handleNoteClick} />} />
+              <Route path="/login" element={<LoginPage onLoginSuccess={handleLoginSuccess} />} />
+              <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
+              <Route path="/profile" element={<ProtectedRoute isAllowed={isLoggedIn}><ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} /></ProtectedRoute>} />
+              <Route path="/collab" element={<ProtectedRoute isAllowed={isLoggedIn}><CollaborationPage userProfile={userProfile} /></ProtectedRoute>} />
+              <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} /></ProtectedRoute>} />
+              <Route path="/career" element={<ProtectedRoute isAllowed={isLoggedIn}><CareerGuidance userProfile={userProfile} /></ProtectedRoute>} />
+              <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
+              <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
+              <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} /></ProtectedRoute>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
 
       
       {/* Login Prompt Modal */}

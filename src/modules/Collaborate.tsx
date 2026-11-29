@@ -1,6 +1,5 @@
 // @ts-ignore
 import React, { useState, useEffect, useRef } from "react";
-console.log("Collaborate.tsx is loading...");
 import { 
   Video, Users, MessageSquare, File, Paperclip, Send, X, 
   CircleHelp as HelpCircle, Mic, MicOff, VideoOff, PhoneOff, 
@@ -12,36 +11,14 @@ import {
 import { Buffer } from 'buffer';
 
 import { NotePreviewModal } from "../components/NotePreviewModal";
+import ErrorBoundary from "../components/ErrorBoundary";
+import { useToast } from "../components/ToastProvider";
 import { API_BASE_URL, SOCKET_URL, getAuthHeaders, getAuthToken } from "../config/env";
 
 // @ts-ignore
 import { io } from "socket.io-client";
 // @ts-ignore
 import SimplePeer from "simple-peer";
-
-// @ts-ignore
-class ErrorBoundary extends React.Component<any, any> {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-
-  static getDerivedStateFromError(error) { return { hasError: true, error }; }
-
-  componentDidCatch(error, errorInfo) { console.error("Collaborate Error:", error, errorInfo); }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="p-10 text-red-500">
-          <h1>Something went wrong.</h1>
-          <pre>{this.state.error?.toString()}</pre>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 // Polyfill global, process and Buffer for simple-peer
 if (typeof window !== 'undefined') {
@@ -175,7 +152,7 @@ const StudyTimer = ({ isActive, isLinked, startTime }) => {
 };
 
 export function CollaborationPage({ userProfile }) {
-  console.log("CollaborationPage rendering...", userProfile);
+  const { toast, confirm } = useToast();
   const [newMessage, setNewMessage] = useState("");
   const [activeChannel, setActiveChannel] = useState("");
   const [activeGroupCall, setActiveGroupCall] = useState<string | null>(null);
@@ -437,7 +414,7 @@ export function CollaborationPage({ userProfile }) {
 
     socketRef.current.on("call_rejected", () => {
         handleEndCall();
-        alert("The user declined your call.");
+        toast.info("The user declined your call.");
     });
 
     socketRef.current.on("call_cancelled", (data) => {
@@ -882,11 +859,11 @@ export function CollaborationPage({ userProfile }) {
               const fullNote = await res.json();
               setPreviewNote(fullNote);
           } else {
-              alert("Failed to load note details.");
+              toast.error("Failed to load note details.");
           }
       } catch (e) {
           console.error(e);
-          alert("Error loading note preview");
+          toast.error("Error loading note preview");
       }
   };
 
@@ -909,7 +886,7 @@ export function CollaborationPage({ userProfile }) {
           document.body.removeChild(link);
       } catch (e) {
           console.error("Download error:", e);
-          alert("Failed to download note");
+          toast.error("Failed to download note");
       }
   };
 
@@ -925,7 +902,7 @@ export function CollaborationPage({ userProfile }) {
       });
       setNewGoalTitle(''); setNewGoalDesc(''); setNewGoalAssignee(null); setShowAddGoalModal(false);
       loadGoals(ag.id);
-    } catch (e) { alert('Failed to add goal.'); }
+    } catch (e) { toast.error('Failed to add goal.'); }
   };
 
   const handleToggleGoal = async (goalId: number, completed: boolean) => {
@@ -962,7 +939,7 @@ export function CollaborationPage({ userProfile }) {
       });
       setNewMeetTitle(''); setNewMeetDesc(''); setNewMeetDate(''); setShowAddMeetModal(false);
       loadMeets(ag.id);
-    } catch (e) { alert('Failed to schedule meet.'); }
+    } catch (e) { toast.error('Failed to schedule meet.'); }
   };
 
   const handleDeleteMeet = async (meetId: number) => {
@@ -987,11 +964,12 @@ export function CollaborationPage({ userProfile }) {
       if (res.ok) {
         loadStudyGroups();
         setShowSettingsModal(false);
+        toast.success('Group settings updated');
       } else {
         const d = await res.json();
-        alert(d.error || 'Failed to save settings');
+        toast.error(d.error || 'Failed to save settings');
       }
-    } catch (e) { alert('Failed to save settings.'); }
+    } catch (e) { toast.error('Failed to save settings.'); }
   };
 
   const handlePromoteMember = async (targetUserId: number, isAdmin: boolean) => {
@@ -1004,7 +982,7 @@ export function CollaborationPage({ userProfile }) {
         body: JSON.stringify({ is_admin: isAdmin })
       });
       loadGroupMembers(ag.id);
-    } catch (e) { alert('Failed to update member role.'); }
+    } catch (e) { toast.error('Failed to update member role.'); }
   };
 
   // Get theme for active group
@@ -1070,7 +1048,7 @@ export function CollaborationPage({ userProfile }) {
               }
           } catch (err) {
               console.error("Failed to get microphone", err);
-              alert("Microphone access denied.");
+              toast.error("Microphone access denied.");
           }
       }
   };
@@ -1171,10 +1149,10 @@ export function CollaborationPage({ userProfile }) {
         const partnerList = otherPartners.length > 0
             ? otherPartners.map((p) => `• ${p.name} (${p.points} pts)`).join("\n")
             : "No online study partners at the moment.";
-        alert(`🟢 Online Study Partners:\n\n${partnerList}\n\nUse the chat to connect with them!`);
+        toast.info(`Online Study Partners:\n${partnerList}`);
       }
     } catch (e) {
-      alert("Failed to find partners. Please try again.");
+      toast.error("Failed to find partners. Please try again.");
     }
   };
 
@@ -1195,9 +1173,9 @@ export function CollaborationPage({ userProfile }) {
       } catch (err) {
           console.error("Media error", err);
           // If the device is already in use (common in local testing with 2 tabs/browsers),
-          // fallback to a fake stream or just alert the user prominently.
+          // fallback to a fake stream or notify the user.
           if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-              alert("Your Camera or Microphone is already in use by another tab or application.\\n\\nFor local development, WebRTC video/audio cannot be shared across multiple browsers simultaneously on the same PC. Continuing without local media...");
+              toast.warning("Camera/microphone is in use by another tab. Continuing without local media.");
               
               // Create a blank/fake canvas stream as a fallback so the WebRTC connection doesn't instantly die.
               const canvas = document.createElement('canvas');
@@ -1231,7 +1209,7 @@ export function CollaborationPage({ userProfile }) {
               return canvasStream;
           }
           
-          alert("Could not access microphone/camera. Please check your permissions.");
+          toast.error("Could not access microphone/camera. Please check your permissions.");
           return null;
       }
   };
@@ -1450,7 +1428,7 @@ export function CollaborationPage({ userProfile }) {
       if (socketRef.current) socketRef.current.emit("group_update");
       loadStudyGroups();
     } catch (e: any) {
-      alert(e.message || "Failed to create group. Please try again.");
+      toast.error(e.message || "Failed to create group. Please try again.");
     }
   };
 
@@ -1468,15 +1446,18 @@ export function CollaborationPage({ userProfile }) {
         setActiveChannel(groupName);
       } else {
         const d = await res.json().catch(() => ({}));
-        alert(d.error || "Unable to join group.");
+        toast.error(d.error || "Unable to join group.");
       }
     } catch (e) {
-      alert("Failed to join group. Please try again.");
+      toast.error("Failed to join group. Please try again.");
     }
   };
 
   const handleSubmitHelp = async () => {
-    if (!helpSubject.trim() || !helpMessage.trim()) return alert("Please fill in both subject and message.");
+    if (!helpSubject.trim() || !helpMessage.trim()) {
+      toast.warning("Please fill in both subject and message.");
+      return;
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/help`, {
         method: "POST",
@@ -1490,10 +1471,10 @@ export function CollaborationPage({ userProfile }) {
         setShowHelpModal(false);
         setHelpSubject("");
         setHelpMessage("");
-        alert("🆘 Help request submitted! Other students will be notified.");
+        toast.success("Help request submitted! Other students will be notified.");
       }
     } catch (e) {
-      alert("Failed to submit help request. Please try again.");
+      toast.error("Failed to submit help request. Please try again.");
     }
   };
 
@@ -1577,9 +1558,9 @@ export function CollaborationPage({ userProfile }) {
       } else {
         const d = await res.json();
         setInviteStatus('error');
-        alert(d.error || 'Failed to send invites.');
+        toast.error(d.error || 'Failed to send invites.');
       }
-    } catch (e) { setInviteStatus('error'); alert('Failed to send invites.'); }
+    } catch (e) { setInviteStatus('error'); toast.error('Failed to send invites.'); }
   };
 
   const handleAcceptInvite = async (inviteId: number) => {
@@ -1593,7 +1574,7 @@ export function CollaborationPage({ userProfile }) {
           loadMyPendingInvites(); 
           loadStudyGroups(); 
       }
-    } catch (e) { alert('Failed to accept invite.'); }
+    } catch (e) { toast.error('Failed to accept invite.'); }
   };
 
   const handleRejectInvite = async (inviteId: number) => {
@@ -1603,7 +1584,7 @@ export function CollaborationPage({ userProfile }) {
         body: JSON.stringify({}),
       });
       if (res.ok) loadMyPendingInvites();
-    } catch (e) { alert('Failed to reject invite.'); }
+    } catch (e) { toast.error('Failed to reject invite.'); }
   };
 
   const handleAddMember = async () => {
@@ -1619,13 +1600,21 @@ export function CollaborationPage({ userProfile }) {
           if (socketRef.current) socketRef.current.emit("group_member_update", { groupId: activeGroup.id });
           loadGroupMembers(activeGroup.id); 
           loadStudyGroups(); 
+          toast.success("Member added!");
       }
-      else alert(data.error || "Failed to add member.");
-    } catch (e) { alert("Failed to add member."); }
+      else toast.error(data.error || "Failed to add member.");
+    } catch (e) { toast.error("Failed to add member."); }
   };
 
   const handleKickMember = async (targetUserId: number) => {
-    if (!activeGroup || !confirm("Are you sure you want to kick this member?")) return;
+    if (!activeGroup) return;
+    const ok = await confirm({
+      title: "Remove Member",
+      message: "Are you sure you want to kick this member from the study group?",
+      confirmText: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${activeGroup.id}/kick`, {
         method: "POST",
@@ -1636,17 +1625,25 @@ export function CollaborationPage({ userProfile }) {
         if (socketRef.current) socketRef.current.emit("group_member_update", { groupId: activeGroup.id });
         loadGroupMembers(activeGroup.id);
         loadStudyGroups();
+        toast.success("Member removed.");
       } else {
         const data = await res.json();
-        alert(data.error || "Failed to kick member.");
+        toast.error(data.error || "Failed to kick member.");
       }
     } catch (e) {
-      alert("Failed to kick member.");
+      toast.error("Failed to kick member.");
     }
   };
 
   const handleDeleteGroup = async () => {
-    if (!activeGroup || !confirm("DANGER: Are you sure you want to completely delete this group? This action cannot be undone.")) return;
+    if (!activeGroup) return;
+    const ok = await confirm({
+      title: "Delete Study Group",
+      message: "Are you sure you want to completely delete this group? This action cannot be undone.",
+      confirmText: "Delete Group",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API_BASE_URL}/collaboration/groups/${activeGroup.id}`, {
         method: "DELETE",
@@ -1657,12 +1654,13 @@ export function CollaborationPage({ userProfile }) {
         setActiveChannel("");
         if (socketRef.current) socketRef.current.emit("group_update");
         loadStudyGroups();
+        toast.success("Study group deleted.");
       } else {
         const data = await res.json();
-        alert(data.error || "Failed to delete group.");
+        toast.error(data.error || "Failed to delete group.");
       }
     } catch (e) {
-      alert("Failed to delete group.");
+      toast.error("Failed to delete group.");
     }
   };
 
@@ -1853,7 +1851,7 @@ export function CollaborationPage({ userProfile }) {
               </div>
 
           {/* Right Main Chat Area */}
-          <div className="flex-1 flex flex-col bg-stone-50 dark:bg-[#0a0a0a] relative before:absolute before:inset-0 before:bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] before:opacity-[0.03] dark:before:opacity-[0.02] before:pointer-events-none z-0">
+          <div className="flex-1 flex flex-col bg-stone-50 dark:bg-[#0a0a0a] relative before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(99,102,241,0.12)_1px,transparent_0)] before:bg-[length:24px_24px] before:opacity-40 dark:before:opacity-20 before:pointer-events-none z-0">
              
              {/* Chat Header */}
              {activeChannel ? (

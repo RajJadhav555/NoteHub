@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Shield, CheckCircle, Trash2, FileText, AlertCircle } from 'lucide-react/dist/esm/lucide-react';
+import { useToast } from '../components/ToastProvider';
 
 export function AdminModerationPage({ notes, onVerify, onDeleteNote }) {
+  const { toast, confirm } = useToast();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,11 +23,18 @@ export function AdminModerationPage({ notes, onVerify, onDeleteNote }) {
   };
 
   const handleDeleteClick = async (noteId: number) => {
-    if (!window.confirm('Delete this note permanently?')) return;
+    const confirmed = await confirm({
+      title: 'Delete Note',
+      message: 'Delete this note permanently? This cannot be undone.',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       setBusyId(noteId);
       setError(null);
       await onDeleteNote(noteId);
+      toast.success('Note deleted');
     } catch (err: any) {
       setError(err?.message || 'Deletion failed');
     } finally {

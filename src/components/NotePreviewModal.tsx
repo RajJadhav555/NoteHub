@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, FileText, Download, Star, Shield, ShieldAlert, Globe, Database, ExternalLink, ChevronDown, ChevronUp, BookOpen } from 'lucide-react/dist/esm/lucide-react';
 import { API_BASE_URL, getAuthHeaders, sanitizeHtml } from '../config/env';
+import { useToast } from './ToastProvider';
 
 // ─── Mini plagiarism sub-components (same as UploadModal) ───────────
 
@@ -317,6 +318,7 @@ function HtmlViewer({ noteId }: { noteId: string | number }) {
 // ─── Main Modal ───────────────────────────────────────────────────────
 
 export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfile, onRateUpdate }) {
+  const { toast } = useToast();
   const [hoverRating, setHoverRating] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<'preview' | 'plagiarism'>('preview');
@@ -329,7 +331,7 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
   const hasPlagData = !!(note.plagiarism_details || note.plagiarism_score != null);
 
   const handleRate = async (ratingValue) => {
-      if (!userProfile?.id) { alert("Please login to rate notes."); return; }
+      if (!userProfile?.id) { toast.info("Please login to rate notes."); return; }
       try {
           setIsSubmitting(true);
           const res = await fetch(`${API_BASE_URL}/notes/${note.id}/rating`, {
@@ -342,7 +344,7 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
               if (onRateUpdate) onRateUpdate(note.id, data.newAverage);
           } else {
               const err = await res.json();
-              alert(err.error || "Failed to submit rating.");
+              toast.error(err.error || "Failed to submit rating.");
           }
       } catch (e) { console.error("Rating error:", e); }
       finally { setIsSubmitting(false); }

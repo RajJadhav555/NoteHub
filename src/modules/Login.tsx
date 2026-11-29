@@ -95,23 +95,23 @@ export function LoginPage({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 pt-20">
-      <div className="bg-slate-800 p-6 rounded-xl border border-white/10 shadow-2xl max-w-sm w-full text-center">
-        <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-          <BookOpen className="w-8 h-8 text-white" />
+    <div className="min-h-screen flex items-center justify-center bg-stone-50 dark:bg-stone-950 pt-20 px-4">
+      <div className="bg-white dark:bg-stone-900 p-6 sm:p-8 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xl max-w-sm w-full text-center">
+        <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-md shadow-indigo-500/20">
+          <BookOpen className="w-7 h-7 text-white" />
         </div>
 
-        <h1 className="text-xl font-bold text-white mb-2">
+        <h1 className="text-xl font-bold font-heading text-stone-900 dark:text-white mb-2">
           {isSignup ? "Create Account" : "Welcome Back"}
         </h1>
-        <p className="text-gray-400 text-sm mb-6">
+        <p className="text-stone-500 dark:text-stone-400 text-sm mb-6">
           {isSignup 
             ? "Join NoteHub to share and explore notes." 
             : "Sign in to access your verified notes."}
         </p>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/50 text-red-500 p-2 rounded-lg mb-4 text-xs">
+          <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/50 text-red-600 dark:text-red-400 p-2.5 rounded-lg mb-4 text-xs">
             {error}
           </div>
         )}
@@ -126,7 +126,7 @@ export function LoginPage({ onLoginSuccess }) {
                 placeholder="Full Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm placeholder-gray-400 focus:outline-none focus:border-indigo-500 transition"
+                className="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white text-sm placeholder-stone-400 focus:outline-none focus:border-indigo-500 transition"
               />
             </div>
           )}
@@ -139,7 +139,7 @@ export function LoginPage({ onLoginSuccess }) {
               placeholder="Email Address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm placeholder-gray-400 focus:outline-none focus:border-indigo-500 transition"
+              className="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white text-sm placeholder-stone-400 focus:outline-none focus:border-indigo-500 transition"
             />
           </div>
 
@@ -152,12 +152,12 @@ export function LoginPage({ onLoginSuccess }) {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm placeholder-gray-400 focus:outline-none focus:border-indigo-500 transition pr-10"
+                className="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white text-sm placeholder-stone-400 focus:outline-none focus:border-indigo-500 transition pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white focus:outline-none transition"
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-white focus:outline-none transition"
               >
                 {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -173,12 +173,12 @@ export function LoginPage({ onLoginSuccess }) {
               <button
                 type="button"
                 onClick={() => setShowResetNotice((prev) => !prev)}
-                className="text-xs text-indigo-400 hover:text-indigo-300"
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium"
               >
                 Forgot Password?
               </button>
               {showResetNotice && (
-                <p className="mt-2 text-left text-xs text-slate-300 bg-slate-800/80 border border-slate-700 rounded-lg p-2.5">
+                <p className="mt-2 text-left text-xs text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 rounded-lg p-2.5">
                   You can sign in instantly with your linked Google account below, or contact your NoteHub administrator to reset your email password.
                 </p>
               )}
@@ -198,10 +198,10 @@ export function LoginPage({ onLoginSuccess }) {
 
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-600"></div>
+            <div className="w-full border-t border-stone-200 dark:border-stone-700"></div>
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="px-2 bg-slate-800 text-gray-400">Or continue with</span>
+            <span className="px-2 bg-white dark:bg-stone-900 text-stone-500 dark:text-stone-400">Or continue with</span>
           </div>
         </div>
 
@@ -209,7 +209,7 @@ export function LoginPage({ onLoginSuccess }) {
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={() => setError("Google Login Failed")}
-            theme="filled_black"
+            theme="outline"
             shape="pill"
             size="medium"
             text={isSignup ? "signup_with" : "signin_with"}
@@ -220,10 +220,10 @@ export function LoginPage({ onLoginSuccess }) {
           <button 
             type="button"
             onClick={toggleMode}
-            className="text-xs text-gray-400 hover:text-white transition"
+            className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition"
           >
             {isSignup ? "Already have an account? " : "Don't have an account? "}
-            <span className="text-indigo-400 font-medium hover:underline">
+            <span className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
               {isSignup ? "Sign In" : "Sign Up"}
             </span>
           </button>

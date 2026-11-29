@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Award, TrendingUp, Search, Upload, Crown } from "lucide-react/dist/esm/lucide-react";
 import { ScanModal } from "./ScanModal";
 import { leaderboardAPI, API_BASE_URL } from "../services/api";
+import { useToast } from "../components/ToastProvider";
 
 const getRankRingStyle = (index) => {
   if (index === 0) return "border-2 border-yellow-400 text-yellow-600 bg-yellow-50 dark:bg-yellow-900/30 dark:text-yellow-400";
@@ -11,6 +12,7 @@ const getRankRingStyle = (index) => {
 };
 
 export function GamificationPage({ leaderboard: initialLeaderboard, userProfile, onAddNote }) {
+  const { toast } = useToast();
   const [showScanModal, setShowScanModal] = useState(false);
   const fileInputRef = useRef(null);
   const [departmentWar, setDepartmentWar] = useState({ winningDepartment: null, scores: [] });
@@ -40,11 +42,11 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
 
   const handleScanComplete = (result) => {
     const isApproved = result.score >= 85 && result.plagiarism <= 10;
-    alert(
-      isApproved
-        ? `Scan Complete: Originality & AI Score ${result.score}%. Head to the Notes hub to publish your verified note!`
-        : `Scan Complete: AI Score ${result.score}%. Consider refining your notes before publishing.`
-    );
+    if (isApproved) {
+      toast.success(`Scan Complete: Originality & AI Score ${result.score}%. Head to the Notes hub to publish your verified note!`);
+    } else {
+      toast.info(`Scan Complete: AI Score ${result.score}%. Consider refining your notes before publishing.`);
+    }
   };
 
   const nextRankPoints = leaderboard && leaderboard.length > 0 && userProfile.rank > 1 

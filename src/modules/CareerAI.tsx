@@ -17,8 +17,10 @@ import {
   BookOpen
 } from "lucide-react/dist/esm/lucide-react";
 import { careerAPI } from "../services/api";
+import { useToast } from "../components/ToastProvider";
 
 export function CareerGuidance({ userProfile }) {
+  const { toast, confirm } = useToast();
   const [messages, setMessages] = useState([
     {
       type: "ai",
@@ -80,7 +82,13 @@ export function CareerGuidance({ userProfile }) {
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const clearChat = async () => {
-    if (window.confirm("Are you sure you want to clear your AI Career Advisor chat history?")) {
+    const ok = await confirm({
+      title: "Clear Chat History",
+      message: "Are you sure you want to clear your AI Career Advisor chat history?",
+      confirmText: "Clear",
+      danger: true,
+    });
+    if (ok) {
       try {
         const token = sessionStorage.getItem('notehub_token');
         if (token) {
@@ -284,7 +292,7 @@ export function CareerGuidance({ userProfile }) {
       setAiRoadmap(response.message || response.text);
     } catch (error) {
       console.error("Roadmap Generation Error:", error);
-      alert("Failed to generate custom roadmap. Please try again.");
+      toast.error("Failed to generate custom roadmap. Please try again.");
     } finally {
       setIsGeneratingRoadmap(false);
     }
@@ -294,8 +302,11 @@ export function CareerGuidance({ userProfile }) {
     if (!roadmapRef.current || isDownloadingPDF) return;
     
     setIsDownloadingPDF(true);
+    const rootEl = document.documentElement;
+    const wasDark = rootEl.classList.contains('dark');
+    const originalOverflow = roadmapRef.current.style.overflow;
     try {
-      const originalOverflow = roadmapRef.current.style.overflow;
+      if (wasDark) rootEl.classList.remove('dark');
       roadmapRef.current.style.overflow = 'visible';
       
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
@@ -310,8 +321,6 @@ export function CareerGuidance({ userProfile }) {
         windowWidth: roadmapRef.current.scrollWidth,
         windowHeight: roadmapRef.current.scrollHeight
       });
-      
-      roadmapRef.current.style.overflow = originalOverflow;
       
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
@@ -334,10 +343,13 @@ export function CareerGuidance({ userProfile }) {
       }
       
       pdf.save(`NoteHub_${selectedCareer.title}_Roadmap.pdf`);
+      toast.success("Roadmap PDF downloaded!");
     } catch (error) {
       console.error("PDF Generation Error:", error);
-      alert("Error generating PDF. Please try again.");
+      toast.error("Error generating PDF. Please try again.");
     } finally {
+      roadmapRef.current.style.overflow = originalOverflow;
+      if (wasDark) rootEl.classList.add('dark');
       setIsDownloadingPDF(false);
     }
   };
