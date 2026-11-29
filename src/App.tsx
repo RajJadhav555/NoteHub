@@ -111,28 +111,6 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const [userProfile, setUserProfile] = useState({
-    name: "Guest User",
-    email: "",
-    semester: "Semester 1",
-    department: "General",
-    interests: [],
-    uploads: 0,
-    points: 0,
-    rank: 0,
-    badges: [],
-    verifiedNotes: 0,
-    collaborations: 0,
-    is_verified: false,
-    hasFlare: false
-  });
-
-
-  const [notes, setNotes] = useState([]);
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [chatMessages, setChatMessages] = useState([]);
-
-  // Fetch initial data
   const defaultUser = {
     name: "Guest User",
     email: "",
@@ -148,6 +126,21 @@ export default function App() {
     is_verified: false,
     hasFlare: false
   };
+
+  const [userProfile, setUserProfile] = useState(() => {
+    try {
+      const storedUser = sessionStorage.getItem('notehub_user');
+      if (storedUser && getAuthToken()) {
+        return { ...defaultUser, ...JSON.parse(storedUser) };
+      }
+    } catch (_) {}
+    return defaultUser;
+  });
+
+
+  const [notes, setNotes] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
 
 
   // Fetch initial data & restore session
@@ -190,7 +183,7 @@ export default function App() {
                         const freshPoints = updatedEntry ? Number(updatedEntry.points) : freshUser.points || 0;
                         const freshUploads = updatedEntry ? Number(updatedEntry.uploads) : freshUser.uploads || 0;
 
-                        const mergedUser = { ...freshUser, rank: freshRank, points: freshPoints, uploads: freshUploads };
+                        const mergedUser = { ...parsedUser, ...freshUser, rank: freshRank, points: freshPoints, uploads: freshUploads };
                         setUserProfile(mergedUser);
                         sessionStorage.setItem('notehub_user', JSON.stringify(mergedUser));
                     }
