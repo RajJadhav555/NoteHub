@@ -20,7 +20,7 @@ import {
 import { UploadModal } from "../components/UploadModal";
 import { NotePreviewModal } from "../components/NotePreviewModal";
 import { API_BASE_URL, notesAPI } from "../services/api";
-import { getAuthHeaders } from "../config/env";
+import { getAuthHeaders, getAuthToken } from "../config/env";
 import { useToast } from "../components/ToastProvider";
 
 export function NotesAIChatModal({ onClose }) {
@@ -44,7 +44,7 @@ export function NotesAIChatModal({ onClose }) {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const token = sessionStorage.getItem('notehub_token');
+        const token = getAuthToken();
         if (!token) return;
         
         const response = await fetch(`${API_BASE_URL}/chat-history/notes`, {
@@ -85,7 +85,7 @@ export function NotesAIChatModal({ onClose }) {
     });
     if (ok) {
       try {
-        const token = sessionStorage.getItem('notehub_token');
+        const token = getAuthToken();
         if (token) {
           await fetch(`${API_BASE_URL}/chat-history/notes`, {
             method: 'DELETE',
@@ -154,7 +154,7 @@ export function NotesAIChatModal({ onClose }) {
             <div>
               <h3 className="font-bold text-lg font-heading text-stone-900 dark:text-white">Notes AI Assistant</h3>
               <p className="text-xs text-stone-500 dark:text-stone-400 font-medium">
-                Powered by Mistral AI
+                AI Academic Study Partner
               </p>
             </div>
           </div>

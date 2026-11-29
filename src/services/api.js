@@ -419,12 +419,12 @@ export const messagesAPI = {
 
 // Career API
 export const careerAPI = {
-  chat: async (message) => {
+  chat: async (message, options = {}) => {
     try {
       const response = await fetch(`${API_BASE_URL}/career/chat`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ message })
+        body: JSON.stringify({ message, ...options })
       });
       if (!response.ok) throw await parseApiError(response, 'Failed to get career advice');
       return await response.json();

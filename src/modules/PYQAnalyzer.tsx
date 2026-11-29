@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Upload, FileText, Brain, AlertCircle, CheckCircle } from 'lucide-react';
+import { Upload, FileText, Brain, AlertCircle, CheckCircle, Sparkles, TrendingUp, Lightbulb, X } from 'lucide-react';
 import { API_BASE_URL, getAuthHeaders } from '../config/env';
 
 export function PYQAnalyzer() {
@@ -65,7 +65,13 @@ export function PYQAnalyzer() {
                 body: formData,
             });
 
-            const data = await response.json();
+            const rawText = await response.text();
+            let data: any = {};
+            try {
+                data = rawText ? JSON.parse(rawText) : {};
+            } catch {
+                data = { error: rawText?.slice(0, 160) || 'Analysis failed. Please try again.' };
+            }
 
             if (!response.ok) {
                 throw new Error(data.error || 'Analysis failed. Please try again.');
@@ -93,9 +99,11 @@ export function PYQAnalyzer() {
                             <Brain className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold font-heading text-stone-900 dark:text-white">PYQ Analyzer</h1>
+                            <h1 className="text-2xl font-bold font-heading text-stone-900 dark:text-white flex items-center gap-2">
+                                PYQ AI Analyzer <Sparkles className="w-5 h-5 text-amber-500" />
+                            </h1>
                             <p className="text-sm text-stone-500 dark:text-stone-400">
-                                Algorithmic insights from previous year question papers
+                                AI-powered topic trends, priority ranking, and recurring exam question synthesis
                             </p>
                         </div>
                     </div>
@@ -109,13 +117,13 @@ export function PYQAnalyzer() {
                     <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-12 mb-8 text-center shadow-sm">
                         <div className="flex flex-col items-center gap-4">
                             <div className="w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-                            <h3 className="text-xl font-bold text-stone-900 dark:text-white">Analyzing Documents...</h3>
+                            <h3 className="text-xl font-bold text-stone-900 dark:text-white">Synthesizing Question Papers...</h3>
                             <p className="text-stone-500 dark:text-stone-400 text-sm max-w-md">
-                                Extracting text, identifying recurring questions, and analyzing topic frequency. This should take just a few seconds.
+                                Extracting questions, detecting multi-year topic trends, and ranking high-yield exam priorities with AI.
                             </p>
                             <div className="mt-2 flex gap-2 items-center text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 px-4 py-2 rounded-full">
                                 <div className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></div>
-                                Running Offline Algorithmic Analysis
+                                Running AI Trend & Question Synthesis
                             </div>
                         </div>
                     </div>
@@ -165,9 +173,11 @@ export function PYQAnalyzer() {
                                             </div>
                                             <button
                                                 onClick={() => removeFile(index)}
+                                                title="Remove file"
+                                                aria-label={`Remove ${file.name}`}
                                                 className="p-2 text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition"
                                             >
-                                                <AlertCircle className="w-4 h-4" />
+                                                <X className="w-4 h-4" />
                                             </button>
                                         </div>
                                     ))}
@@ -211,11 +221,21 @@ export function PYQAnalyzer() {
                 {result && !analyzing && (
                     <div ref={resultRef} className="space-y-6">
                         {/* Reset button */}
-                        <div className="flex justify-between items-center">
-                            <h2 className="text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                                <CheckCircle className="w-5 h-5 text-green-500" />
-                                Analysis Complete — {result.filesAnalyzed?.length || files.length} file(s)
-                            </h2>
+                        <div className="flex flex-wrap justify-between items-center gap-3">
+                            <div className="flex items-center gap-3">
+                                <h2 className="text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
+                                    <CheckCircle className="w-5 h-5 text-green-500" />
+                                    Analysis Complete — {result.filesAnalyzed?.length || files.length} file(s)
+                                </h2>
+                                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 ${
+                                    result.aiPowered
+                                        ? 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                                        : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                }`}>
+                                    <Sparkles className="w-3 h-3" />
+                                    {result.aiPowered ? 'AI Synthesized' : 'Heuristic Fallback'}
+                                </span>
+                            </div>
                             <button onClick={handleReset} className="flex items-center gap-2 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 px-4 py-2 rounded-xl transition">
                                 New Analysis
                             </button>
@@ -226,7 +246,7 @@ export function PYQAnalyzer() {
                             <div className="md:col-span-2 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl p-6 shadow-sm">
                                 <h3 className="text-lg font-semibold mb-3 flex items-center text-indigo-600 dark:text-indigo-400">
                                     <Brain className="w-5 h-5 mr-2" />
-                                    AI Summary
+                                    AI Exam Strategy Summary
                                 </h3>
                                 <p className="text-stone-600 dark:text-stone-300 leading-relaxed text-sm">
                                     {result.summary || "No summary available."}
@@ -247,7 +267,10 @@ export function PYQAnalyzer() {
                         {/* Topics */}
                         {result.topics && result.topics.length > 0 && (
                             <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl p-6 shadow-sm">
-                                <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">Key Topics & Focus Areas</h3>
+                                <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white flex items-center gap-2">
+                                    <TrendingUp className="w-5 h-5 text-indigo-500" />
+                                    Key Topics & Trend Priority
+                                </h3>
                                 <div className="flex flex-wrap gap-3">
                                     {result.topics.map((topic: any, idx: number) => (
                                         <div key={idx} className="px-4 py-2 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-full flex items-center gap-2">
@@ -255,21 +278,69 @@ export function PYQAnalyzer() {
                                             {topic.count && (
                                                 <span className="text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-full">{topic.count}x</span>
                                             )}
+                                            {topic.priority && (
+                                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                                                    topic.priority === 'High'
+                                                        ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                                        : topic.priority === 'Medium'
+                                                            ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                                            : 'bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300'
+                                                }`}>
+                                                    {topic.priority}
+                                                </span>
+                                            )}
+                                            {topic.trend && topic.trend !== 'Consistent' && (
+                                                <span className="text-[11px] text-purple-600 dark:text-purple-400 font-medium">
+                                                    • {topic.trend}
+                                                </span>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
                             </div>
                         )}
 
+                        {/* High-Yield Study Priorities */}
+                        {result.highYieldTips && result.highYieldTips.length > 0 && (
+                            <div className="bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40 rounded-xl p-6 shadow-sm">
+                                <h3 className="text-lg font-bold mb-3 text-stone-900 dark:text-white flex items-center gap-2">
+                                    <Lightbulb className="w-5 h-5 text-amber-500" />
+                                    High-Yield Study Priorities
+                                </h3>
+                                <ul className="space-y-2 text-sm text-stone-700 dark:text-stone-300">
+                                    {result.highYieldTips.map((tip: string, idx: number) => (
+                                        <li key={idx} className="flex items-start gap-2.5">
+                                            <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                                                {idx + 1}
+                                            </span>
+                                            <span>{tip}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
                         {/* FAQs */}
                         {result.faqs && result.faqs.length > 0 && (
                             <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl p-6 shadow-sm">
-                                <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">Frequently Asked Questions</h3>
+                                <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">Frequently Asked & High-Weightage Questions</h3>
                                 <div className="space-y-3">
                                     {result.faqs.map((faq: any, idx: number) => (
                                         <div key={idx} className="bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 p-4 rounded-xl hover:border-indigo-300 dark:hover:border-indigo-600 transition">
                                             <div className="flex items-start justify-between gap-4">
-                                                <p className="font-medium text-stone-800 dark:text-stone-200 flex-1">{faq.question}</p>
+                                                <div className="flex-1 space-y-1.5">
+                                                    <p className="font-medium text-stone-800 dark:text-stone-200">{faq.question}</p>
+                                                    {faq.topic && (
+                                                        <span className="inline-block text-xs px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 font-medium">
+                                                            {faq.topic}
+                                                        </span>
+                                                    )}
+                                                    {faq.answerTip && (
+                                                        <p className="text-xs text-stone-500 dark:text-stone-400">
+                                                            <strong className="text-stone-700 dark:text-stone-300">Exam Tip:</strong> {faq.answerTip}
+                                                        </p>
+                                                    )}
+                                                </div>
                                                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
                                                     {faq.frequency && (
                                                         <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${

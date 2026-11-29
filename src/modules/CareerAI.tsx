@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import ReactMarkdown from 'react-markdown';
-import { API_BASE_URL, getAuthHeaders } from '../config/env';
+import { API_BASE_URL, getAuthHeaders, getAuthToken } from '../config/env';
 import {
   Brain,
   Sparkles,
@@ -33,7 +33,7 @@ export function CareerGuidance({ userProfile }) {
   React.useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const token = sessionStorage.getItem('notehub_token');
+        const token = getAuthToken();
         if (!token) return;
         
         const response = await fetch(`${API_BASE_URL}/chat-history/career`, {
@@ -90,7 +90,7 @@ export function CareerGuidance({ userProfile }) {
     });
     if (ok) {
       try {
-        const token = sessionStorage.getItem('notehub_token');
+        const token = getAuthToken();
         if (token) {
           await fetch(`${API_BASE_URL}/chat-history/career`, {
             method: 'DELETE',
@@ -288,7 +288,7 @@ export function CareerGuidance({ userProfile }) {
       Format the response as a clear, structured Markdown roadmap that I can render.
       Start with a brief encouraging sentence.`;
       
-      const response = await careerAPI.chat(prompt);
+      const response = await careerAPI.chat(prompt, { saveHistory: false, mode: 'roadmap' });
       setAiRoadmap(response.message || response.text);
     } catch (error) {
       console.error("Roadmap Generation Error:", error);
