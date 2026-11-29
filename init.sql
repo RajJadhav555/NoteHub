@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS notes (
 -- Leaderboard table
 CREATE TABLE IF NOT EXISTS leaderboard (
   id SERIAL PRIMARY KEY,
-  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   name VARCHAR(255) NOT NULL,
   points INTEGER DEFAULT 0,
   rank INTEGER,
@@ -271,5 +271,27 @@ CREATE TABLE IF NOT EXISTS group_meets (
   scheduled_at TIMESTAMP NOT NULL,
   duration_minutes INTEGER DEFAULT 60,
   meet_type VARCHAR(50) DEFAULT 'study',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS note_likes (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(note_id, user_id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_leaderboard_user_id_unique ON leaderboard(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_study_groups_name_unique ON study_groups(name);
+CREATE UNIQUE INDEX IF NOT EXISTS users_verified_name_key ON users(verified_name) WHERE verified_name IS NOT NULL;
+
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS note_embeddings (
+  id SERIAL PRIMARY KEY,
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  chunk_index INTEGER NOT NULL DEFAULT 0,
+  content TEXT NOT NULL,
+  embedding vector(1024),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
