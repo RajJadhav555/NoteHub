@@ -27,7 +27,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 
-import { notesAPI, leaderboardAPI } from "../services/api";
+import { notesAPI, leaderboardAPI, statsAPI } from "../services/api";
 
 // The Dashboard component for logged-in users
 function StudentDashboard({ userProfile, onNoteClick }) {
@@ -419,6 +419,30 @@ export function HomePage({
   onNoteClick,
 }) {
   const navigate = useNavigate();
+  const [publicStats, setPublicStats] = React.useState<{
+    verifiedNotes: number;
+    activeStudents: number;
+    averageRating: number;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (isLoggedIn) return;
+    let cancelled = false;
+    statsAPI
+      .getPublicStats()
+      .then((data) => {
+        if (!cancelled && data) setPublicStats(data);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPublicStats({ verifiedNotes: 0, activeStudents: 0, averageRating: 0 });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn]);
+
   if (isLoggedIn) {
     return (
       <StudentDashboard
@@ -428,11 +452,23 @@ export function HomePage({
     );
   }
 
-  // Original Landing Page Content for Guests
   const stats = [
-    { value: "1,250+", label: "Verified Notes" },
-    { value: "5,000+", label: "Active Students" },
-    { value: "4.9/5", label: "Average Rating" },
+    {
+      value: publicStats ? publicStats.verifiedNotes.toLocaleString() : "—",
+      label: "Verified Notes",
+    },
+    {
+      value: publicStats ? publicStats.activeStudents.toLocaleString() : "—",
+      label: "Active Students",
+    },
+    {
+      value: publicStats
+        ? publicStats.averageRating > 0
+          ? `${publicStats.averageRating}/5`
+          : "—"
+        : "—",
+      label: "Average Rating",
+    },
   ];
 
   const features = [

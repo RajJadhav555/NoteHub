@@ -315,6 +315,68 @@ function HtmlViewer({ noteId }: { noteId: string | number }) {
   );
 }
 
+function ImageViewer({ url }: { url: string }) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let activeUrl: string | null = null;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    fetch(`${url}${url.includes('?') ? '&' : '?'}inline=true`, {
+      headers: getAuthHeaders(false)
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to load image preview');
+        return res.blob();
+      })
+      .then(blob => {
+        if (cancelled) return;
+        activeUrl = URL.createObjectURL(blob);
+        setBlobUrl(activeUrl);
+        setLoading(false);
+      })
+      .catch(err => {
+        if (cancelled) return;
+        setError(err.message);
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (activeUrl) URL.revokeObjectURL(activeUrl);
+    };
+  }, [url]);
+
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-full gap-3 animate-pulse">
+      <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <p className="text-sm text-gray-400">Loading image securely...</p>
+    </div>
+  );
+
+  if (error || !blobUrl) return (
+    <div className="flex flex-col items-center justify-center h-full text-red-500 p-8 text-center">
+      <ShieldAlert className="w-12 h-12 mb-4 opacity-30" />
+      <p className="text-sm font-bold">Error Loading Image</p>
+      <p className="text-xs mt-1 text-gray-500">{error || 'Image unavailable'}</p>
+    </div>
+  );
+
+  return (
+    <div className="w-full h-full flex items-center justify-center p-4 bg-stone-100 dark:bg-stone-900">
+      <img
+        src={blobUrl}
+        alt="Note preview"
+        className="max-w-full max-h-full object-contain shadow-lg rounded-sm"
+      />
+    </div>
+  );
+}
+
 // ─── Main Modal ───────────────────────────────────────────────────────
 
 export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfile, onRateUpdate }) {
@@ -322,6 +384,11 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
   const [hoverRating, setHoverRating] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<'preview' | 'plagiarism'>('preview');
+
+  useEffect(() => {
+    setActiveTab('preview');
+    setHoverRating(0);
+  }, [note?.id, isOpen]);
 
   if (!isOpen || !note) return null;
 
@@ -477,21 +544,9 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
                       return <PdfViewer url={url} />;
                     }
                     
-                    // Office Documents (DOCX, PPTX)
-                    if (type === 'DOCX' || type === 'PPTX') {
-                      const isPublic = url.startsWith('http') && !url.includes('localhost');
-                      if (isPublic) {
-                        return (
-                          <iframe 
-                              src={`https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`} 
-                              className="w-full h-full border-none"
-                              title="Office Preview"
-                          />
-                        );
-                      } else {
-                        // Use Local HTML Converter for localhost
-                        return <HtmlViewer noteId={note.id} />;
-                      }
+                    // Office Documents (DOCX, PPTX) — render via authenticated HTML converter
+                    if (type === 'DOCX' || type === 'PPTX' || type === 'DOC' || type === 'PPT') {
+                      return <HtmlViewer noteId={note.id} />;
                     }
 
                     // Text-based files (TXT, CSV, XML)
@@ -499,22 +554,10 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
                         return <TextViewer url={url} />;
                     }
 
-                    // Image Preview
+                    // Image Preview (authenticated blob fetch)
                     const imageTypes = ['PNG', 'JPG', 'JPEG', 'GIF', 'WEBP'];
                     if (imageTypes.includes(type)) {
-                        return (
-                            <div className="w-full h-full flex items-center justify-center p-4 bg-stone-100 dark:bg-stone-900">
-                                <img 
-                                    src={`${url}${url.includes('?') ? '&' : '?'}inline=true`} 
-                                    alt="Note preview" 
-                                    className="max-w-full max-h-full object-contain shadow-lg rounded-sm"
-                                    onError={(e) => {
-                                        e.currentTarget.src = "/placeholder-image.png";
-                                        e.currentTarget.parentElement?.classList.add("animate-pulse");
-                                    }}
-                                />
-                            </div>
-                        );
+                        return <ImageViewer url={url} />;
                     }
 
                     return (

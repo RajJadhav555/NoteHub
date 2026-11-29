@@ -342,22 +342,29 @@ export default function App() {
     navigateTo('landing');
   };
 
-  const handleVerifyNote = async (noteId) => {
-    const updated = await notesAPI.verifyNote(noteId);
-    setNotes((prev) => prev.map((n) => n.id === noteId ? { ...n, verified: true, ...(updated || {}) } : n));
+  const handleVerifyNote = async (noteId, approved = true) => {
+    const updated = await notesAPI.verifyNote(noteId, approved);
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === noteId
+          ? {
+              ...n,
+              verified: approved,
+              verification_status: approved ? 'verified' : 'rejected',
+              ...(updated || {}),
+            }
+          : n
+      )
+    );
   };
 
-  const handleDownloadNote = async (note) => {
-    try {
-      if (note?.id) {
-        await notesAPI.downloadNote(note.id).catch(() => {});
-      }
-      if (note?.file_url) {
-        window.open(`${note.file_url}${note.file_url.includes('?') ? '&' : '?'}download=true`, '_blank', 'noopener,noreferrer');
-      }
-    } catch (err) {
-      console.error('Download error:', err);
-    }
+  const handleDownloadNote = (note) => {
+    if (!note?.id) return;
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === note.id ? { ...n, downloads: (Number(n.downloads) || 0) + 1 } : n
+      )
+    );
   };
 
   const handleSendMessage = async (message) => {
@@ -393,11 +400,6 @@ export default function App() {
     const logoText = 'text-stone-900 dark:text-white';
     const bookIconColor = 'text-indigo-600 dark:text-indigo-400';
 
-    const stats = [
-    { value: "1,250+", label: "Verified Notes" },
-    { value: "5,000+", label: "Active Students" },
-    { value: "4.9/5", label: "Average Rating" },
-  ];
     const isAdminUser = isLoggedIn && (userProfile as any)?.role === 'admin';
     const navItems = [
       { id: 'landing', label: 'Home', public: true },
@@ -586,10 +588,12 @@ export default function App() {
     sessionStorage.setItem('notehub_user', JSON.stringify(merged));
   };
 
-  const handleAddNote = (newNote) => {
+  const handleAddNote = (newNoteOrNotes) => {
+    const incoming = Array.isArray(newNoteOrNotes) ? newNoteOrNotes : [newNoteOrNotes];
     setNotes(prev => {
-      if (prev.find(n => n.id === newNote.id)) return prev;
-      return [newNote, ...prev];
+      const existingIds = new Set(prev.map(n => n.id));
+      const uniqueIncoming = incoming.filter(n => n && !existingIds.has(n.id));
+      return uniqueIncoming.length > 0 ? [...uniqueIncoming, ...prev] : prev;
     });
   };
 
@@ -658,11 +662,11 @@ export default function App() {
               <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
               <Route path="/profile" element={<ProtectedRoute isAllowed={isLoggedIn}><ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} /></ProtectedRoute>} />
               <Route path="/collab" element={<ProtectedRoute isAllowed={isLoggedIn}><CollaborationPage userProfile={userProfile} /></ProtectedRoute>} />
-              <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} /></ProtectedRoute>} />
+              <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} refreshUserProfile={refreshUserProfile} /></ProtectedRoute>} />
               <Route path="/career" element={<ProtectedRoute isAllowed={isLoggedIn}><CareerGuidance userProfile={userProfile} /></ProtectedRoute>} />
               <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
               <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
-              <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} /></ProtectedRoute>} />
+              <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} userProfile={userProfile} onRateUpdate={handleRateNote} /></ProtectedRoute>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Award, TrendingUp, Search, Upload, Crown } from "lucide-react/dist/esm/lucide-react";
-import { ScanModal } from "./ScanModal";
+import { UploadModal } from "../components/UploadModal";
 import { leaderboardAPI, API_BASE_URL } from "../services/api";
 import { useToast } from "../components/ToastProvider";
 
@@ -11,10 +11,9 @@ const getRankRingStyle = (index) => {
   return "border-2 border-purple-500 text-purple-600 bg-purple-50 dark:bg-purple-900/30 dark:text-purple-400";
 };
 
-export function GamificationPage({ leaderboard: initialLeaderboard, userProfile, onAddNote }) {
+export function GamificationPage({ leaderboard: initialLeaderboard, userProfile, onAddNote, refreshUserProfile }) {
   const { toast } = useToast();
-  const [showScanModal, setShowScanModal] = useState(false);
-  const fileInputRef = useRef(null);
+  const [showUploadModal, setShowUploadModal] = useState(false);
   const [departmentWar, setDepartmentWar] = useState({ winningDepartment: null, scores: [] });
   const [leaderboard, setLeaderboard] = useState(initialLeaderboard);
 
@@ -22,31 +21,38 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
     setLeaderboard(initialLeaderboard);
   }, [initialLeaderboard]);
 
-  useEffect(() => {
+  const fetchDepartmentWar = () => {
     fetch(`${API_BASE_URL}/leaderboard/department-war`)
       .then(res => res.json())
       .then(data => setDepartmentWar(data))
       .catch(err => console.error("Dept War Fetch Error:", err));
+  };
+
+  useEffect(() => {
+    fetchDepartmentWar();
   }, [userProfile?.id]);
 
-  const handleUploadClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-        setShowScanModal(true);
-    }
-  };
   const [searchTerm, setSearchTerm] = useState("");
 
-  const handleScanComplete = (result) => {
-    const isApproved = result.score >= 85 && result.plagiarism <= 10;
-    if (isApproved) {
-      toast.success(`Scan Complete: Originality & AI Score ${result.score}%. Head to the Notes hub to publish your verified note!`);
-    } else {
-      toast.info(`Scan Complete: AI Score ${result.score}%. Consider refining your notes before publishing.`);
+  const handleUploadComplete = async (uploaded) => {
+    const items = Array.isArray(uploaded) ? uploaded : (uploaded ? [uploaded] : []);
+    if (items.length > 0 && onAddNote) {
+      onAddNote(items);
     }
+    const approvedCount = items.filter((n: any) => n?.verified).length;
+    if (approvedCount > 0) {
+      toast.success(`Uploaded & verified! +${approvedCount * 5} base points added.`);
+    } else if (items.length > 0) {
+      toast.info("Note uploaded and queued for moderation review.");
+    }
+    try {
+      const [freshBoard] = await Promise.all([
+        leaderboardAPI.getLeaderboard().catch(() => null),
+        refreshUserProfile ? refreshUserProfile() : Promise.resolve(),
+      ]);
+      if (Array.isArray(freshBoard)) setLeaderboard(freshBoard);
+      fetchDepartmentWar();
+    } catch (_) {}
   };
 
   const nextRankPoints = leaderboard && leaderboard.length > 0 && userProfile.rank > 1 
@@ -102,19 +108,12 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
               {/* Upload Action */}
               <div className="space-y-3">
                   <button
-                    onClick={handleUploadClick}
+                    onClick={() => setShowUploadModal(true)}
                     className="w-full py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition transform active:scale-95 font-bold"
                   >
                     <Upload className="w-5 h-5" />
                     Upload Note {userProfile.hasFlare ? '(+5.5 Pts)' : '(+5 Pts)'}
                   </button>
-                  <input 
-                    type="file" 
-                    ref={fileInputRef} 
-                    className="hidden" 
-                    accept=".pdf,.doc,.docx" 
-                    onChange={handleFileChange}
-                  />
                   <p className="text-xs text-center text-stone-500">
                     Earn points for every approved note! {userProfile.hasFlare && "🔥 Flare Active!"}
                   </p>
@@ -270,13 +269,13 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
       </div>
 
       
-      {/* Scan Modal for Uploads */}
-      {showScanModal && (
-        <ScanModal 
-            onClose={() => setShowScanModal(false)}
-            onComplete={handleScanComplete}
-        />
-      )}
+      {/* Real Upload Modal */}
+      <UploadModal
+        isOpen={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        onUploadComplete={handleUploadComplete}
+        userProfile={userProfile}
+      />
     </div>
   );
 }

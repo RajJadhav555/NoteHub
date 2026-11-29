@@ -677,7 +677,14 @@ export function CareerGuidance({ userProfile }) {
                                                                 {step.resources.map((r, i) => (
                                                                     <li key={i} className="text-sm text-stone-500 dark:text-stone-400 flex items-center">
                                                                         <div className="w-1.5 h-1.5 rounded-full bg-stone-300 mr-2" />
-                                                                        <a href="#" className="hover:text-indigo-600 hover:underline">{r}</a>
+                                                                        <a
+                                                                            href={`https://www.google.com/search?q=${encodeURIComponent(r)}`}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline"
+                                                                        >
+                                                                            {r}
+                                                                        </a>
                                                                     </li>
                                                                 ))}
                                                             </ul>

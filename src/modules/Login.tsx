@@ -51,23 +51,18 @@ export function LoginPage({ onLoginSuccess }) {
       return;
     }
 
-    // Validate email domain
-    const allowedDomains = [
-      'gmail.com', 'outlook.com', 'yahoo.com', 'hotmail.com',
-      'icloud.com', 'live.com', 'protonmail.com', 'proton.me',
-      'zoho.com', 'gmx.com', 'aol.com', 'mail.com', 'yandex.com',
-      'notehub.com'
-    ];
-    const emailParts = email.split('@');
-    if (emailParts.length === 2) {
+    // Validate email format & block known disposable domains (allows global .edu/.ac.*/.res.* academic, personal, and work emails)
+    const disposableDomains = new Set([
+      'mailinator.com', 'tempmail.com', 'temp-mail.org', '10minutemail.com',
+      'guerrillamail.com', 'yopmail.com', 'trashmail.com', 'throwawaymail.com',
+      'sharklasers.com', 'getnada.com', 'dispostable.com', 'fakeinbox.com'
+    ]);
+    const emailParts = email.trim().split('@');
+    const validDomainPattern = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/i;
+    if (emailParts.length === 2 && emailParts[0]) {
       const domain = emailParts[1].toLowerCase().trim();
-      const isAllowed = allowedDomains.includes(domain) || 
-                        domain.endsWith('.edu') || 
-                        domain.endsWith('.edu.in') || 
-                        domain.endsWith('.ac.in') || 
-                        domain.endsWith('.res.in');
-      if (!isAllowed) {
-        setError("Only authentic email providers (gmail.com, outlook.com, etc.) or academic domains (.edu, .ac.in) are allowed");
+      if (!validDomainPattern.test(domain) || disposableDomains.has(domain)) {
+        setError("Disposable or malformed email domains are not allowed");
         return;
       }
     } else {

@@ -19,7 +19,7 @@ import {
 } from "lucide-react/dist/esm/lucide-react";
 import { UploadModal } from "../components/UploadModal";
 import { NotePreviewModal } from "../components/NotePreviewModal";
-import { API_BASE_URL } from "../services/api";
+import { API_BASE_URL, notesAPI } from "../services/api";
 import { getAuthHeaders } from "../config/env";
 import { useToast } from "../components/ToastProvider";
 
@@ -113,12 +113,9 @@ export function NotesAIChatModal({ onClose }) {
     setIsLoading(true);
 
     try {
-      const token = sessionStorage.getItem('notehub_token');
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      const response = await fetch(`/api/notes-ai/chat`, {
+      const response = await fetch(`${API_BASE_URL}/notes-ai/chat`, {
         method: "POST",
-        headers,
+        headers: getAuthHeaders(),
         body: JSON.stringify({ message: userMsg }),
       });
       const data = await response.json(); 
@@ -280,10 +277,20 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
 
   useEffect(() => {
     if (userProfile?.id) {
-        fetch(`${API_BASE_URL}/collaboration/groups?userId=${userProfile.id}`)
-            .then(res => res.json())
-            .then(data => setStudyGroups(data))
+        fetch(`${API_BASE_URL}/collaboration/groups`, {
+            headers: getAuthHeaders(false)
+        })
+            .then(async res => {
+                if (!res.ok) throw new Error('Failed to load study groups');
+                return res.json();
+            })
+            .then(data => {
+                const groups = Array.isArray(data) ? data : [];
+                setStudyGroups(groups.filter((g: any) => g.is_member));
+            })
             .catch(e => console.error("Failed to load study groups for pinning", e));
+    } else {
+        setStudyGroups([]);
     }
   }, [userProfile?.id]);
 
@@ -293,14 +300,15 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
     try {
         const res = await fetch(`${API_BASE_URL}/collaboration/groups/${groupId}/library`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: userProfile?.id || 0, noteId: pinningNote.id })
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ noteId: pinningNote.id })
         });
         if (res.ok) {
             toast.success(`Note successfully pinned to ${groupName}!`);
             setPinningNote(null);
         } else {
-            toast.error('Failed to pin note. Please try again.');
+            const err = await res.json().catch(() => ({}));
+            toast.error(err.error || 'Failed to pin note. Please try again.');
         }
     } catch (e) {
         toast.error('Failed to pin note. Please try again.');
@@ -313,8 +321,8 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
     setShowUploadModal(true);
   };
 
-  const handleUploadComplete = (newNote) => {
-    onAddNote(newNote);
+  const handleUploadComplete = (newNoteOrNotes) => {
+    onAddNote(newNoteOrNotes);
     if (refreshUserProfile) refreshUserProfile();
   };
 
@@ -329,50 +337,53 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
       if (!ok) return;
       
       try {
-          const token = sessionStorage.getItem('notehub_token');
-          const headers = { 'Content-Type': 'application/json' };
-          if (token) headers['Authorization'] = `Bearer ${token}`;
-          const response = await fetch(`/api/notes/${note.id}`, {
-              method: 'DELETE',
-              headers,
-              body: JSON.stringify({ userId: userProfile?.id })
-          });
-          
-          if (response.ok) {
-              onDeleteNote(note.id);
-              toast.success("Note deleted");
-          } else {
-              const err = await response.json();
-              toast.error(err.error || "Failed to delete note");
-          }
-      } catch (e) {
+          await notesAPI.deleteNote(note.id);
+          onDeleteNote(note.id);
+          toast.success("Note deleted");
+      } catch (e: any) {
           console.error(e);
-          toast.error("Error deleting note");
+          toast.error(e?.message || "Error deleting note");
       }
   };
 
   const handleDownloadClick = async (note) => {
       try {
-          // 1. Increment Count Backend
-          const token = sessionStorage.getItem('notehub_token');
-          const dlHeaders = {};
-          if (token) dlHeaders['Authorization'] = `Bearer ${token}`;
-          await fetch(`/api/notes/${note.id}/download`, { method: 'POST', headers: dlHeaders });
+          if (note?.id) {
+              await notesAPI.downloadNote(note.id).catch(() => {});
+          }
           if (onDownload) onDownload(note);
 
-          // 2. Trigger Browser Download (Save As)
-          const downloadUrl = `${note.file_url}${note.file_url.includes('?') ? '&' : '?'}download=true`;
-          
-          const link = document.createElement('a');
-          link.href = downloadUrl;
-          link.setAttribute('download', note.title || 'Notehub_Document'); 
-          link.target = "_blank"; 
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          
-      } catch (e) {
+          if (note.file_name) {
+              const fileRes = await fetch(
+                  `${API_BASE_URL}/notes/file/${encodeURIComponent(note.file_name)}?download=true`,
+                  { headers: getAuthHeaders(false) }
+              );
+              if (!fileRes.ok) {
+                  throw new Error("Download failed");
+              }
+              const blob = await fileRes.blob();
+              const objectUrl = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = objectUrl;
+              link.setAttribute('download', note.file_name || note.title || 'Notehub_Document');
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              URL.revokeObjectURL(objectUrl);
+          } else if (note.file_url) {
+              const downloadUrl = `${note.file_url}${note.file_url.includes('?') ? '&' : '?'}download=true`;
+              const link = document.createElement('a');
+              link.href = downloadUrl;
+              link.setAttribute('download', note.title || 'Notehub_Document');
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+          }
+      } catch (e: any) {
           console.error("Download error:", e);
+          toast.error(e?.message || "Failed to download note");
       }
   };
   

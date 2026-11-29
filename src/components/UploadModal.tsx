@@ -27,11 +27,13 @@ import { useToast } from './ToastProvider';
 // Set worker source
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.js`;
 
-// Define Subjects Data
+const FIRST_YEAR_SEM1 = ["Engineering Mathematics I", "Engineering Physics", "Systems in Mechanical Engineering", "Basic Electrical Engineering", "Programming and Problem Solving"];
+const FIRST_YEAR_SEM2 = ["Engineering Mathematics II", "Engineering Chemistry", "Basic Electronics Engineering", "Engineering Mechanics", "Engineering Graphics"];
+
 const SUBJECTS_DATA: Record<string, Record<string, string[]>> = {
   "Computer Engineering": {
-    "Semester 1": ["Engineering Mathematics I", "Engineering Physics", "Systems in Mechanical Engineering", "Basic Electrical Engineering", "Programming and Problem Solving"],
-    "Semester 2": ["Engineering Mathematics II", "Engineering Chemistry", "Basic Electronics Engineering", "Engineering Mechanics", "Graphics"],
+    "Semester 1": FIRST_YEAR_SEM1,
+    "Semester 2": FIRST_YEAR_SEM2,
     "Semester 3": ["Discrete Mathematics", "Fundamentals of Data Structures", "Object Oriented Programming (OOP)", "Computer Graphics", "Digital Electronics and Logic Design"],
     "Semester 4": ["Engineering Mathematics III", "Data Structures and Algorithms", "Software Engineering", "Microprocessor", "Principles of Programming Languages"],
     "Semester 5": ["Database Management Systems", "Theory of Computation", "Systems Programming and Operating System", "Computer Networks", "Human Computer Interaction"],
@@ -40,17 +42,44 @@ const SUBJECTS_DATA: Record<string, Record<string, string[]>> = {
     "Semester 8": ["Distributed Systems", "Deep Learning", "Elective III", "Elective IV", "Project Phase II"],
   },
   "AIML Engineering": {
-    "Semester 1": ["Engineering Mathematics I", "Physics", "Chemistry", "Basic Computations", "Introduction to AI"],
-    "Semester 3": ["Linear Algebra", "Data Structures", "Python for Data Science", "OOP in C++", "Computer Organization"],
+    "Semester 1": FIRST_YEAR_SEM1,
+    "Semester 2": FIRST_YEAR_SEM2,
+    "Semester 3": ["Discrete Mathematics", "Data Structures and Algorithms", "Object Oriented Programming", "Digital Logic and Computer Architecture", "Statistics for AI"],
+    "Semester 4": ["Engineering Mathematics III", "Database Management Systems", "Operating Systems", "Software Engineering", "Computer Networks"],
+    "Semester 5": ["Artificial Intelligence", "Machine Learning", "Design and Analysis of Algorithms", "Data Science and Visualization", "Theory of Computation"],
+    "Semester 6": ["Deep Learning", "Natural Language Processing", "Computer Vision", "Cloud Computing", "Big Data Analytics"],
+    "Semester 7": ["Reinforcement Learning", "Generative AI & LLMs", "MLOps & Model Deployment", "Information Security", "AI Ethics and Governance"],
+    "Semester 8": ["Distributed AI Systems", "Edge AI & TinyML", "Autonomous Systems", "Research Seminar", "Project Phase II"],
   },
   "AIDS": {
-    "Semester 1": ["Calculus", "Probability", "Intro to DS", "Basic Programming", "Communication Skills"],
+    "Semester 1": FIRST_YEAR_SEM1,
+    "Semester 2": FIRST_YEAR_SEM2,
+    "Semester 3": ["Discrete Mathematics", "Fundamentals of Data Structures", "Object Oriented Programming", "Computer Organization & Architecture", "Probability & Statistics"],
+    "Semester 4": ["Engineering Mathematics III", "Data Structures & Algorithms", "Database Management Systems", "Operating Systems", "Software Engineering"],
+    "Semester 5": ["Data Science Fundamentals", "Artificial Intelligence", "Computer Networks", "Web Technology", "Data Warehousing & Mining"],
+    "Semester 6": ["Machine Learning", "Big Data Analytics", "Cloud Computing", "Information Visualization", "Predictive Modeling"],
+    "Semester 7": ["Deep Learning", "Natural Language Processing", "Data Engineering & Pipelines", "Business Intelligence", "Information Security"],
+    "Semester 8": ["Large Language Models", "Streaming & Real-Time Analytics", "Responsible AI", "Elective IV", "Project Phase II"],
   },
   "E&TC Engineering": {
-    "Semester 1": ["Mathematics I", "Physics", "Electronic Circuits", "Signals and Systems", "Network Theory"],
+    "Semester 1": FIRST_YEAR_SEM1,
+    "Semester 2": FIRST_YEAR_SEM2,
+    "Semester 3": ["Engineering Mathematics III", "Electronic Circuits", "Digital Circuits", "Electrical Circuits & Machines", "Data Structures"],
+    "Semester 4": ["Signals and Systems", "Control Systems", "Principles of Communication Systems", "Object Oriented Programming", "Integrated Circuits"],
+    "Semester 5": ["Digital Communication", "Electromagnetic Field Theory", "Microcontrollers", "Digital Signal Processing", "Database Management"],
+    "Semester 6": ["Cellular Networks", "Project Management", "Power Devices and Circuits", "VLSI Design", "Embedded Systems"],
+    "Semester 7": ["Radiation & Microwave Theory", "VLSI Design and Technology", "Cloud Computing & IoT", "Fiber Optic Communication", "Elective I"],
+    "Semester 8": ["Wireless Sensor Networks", "Radar & Satellite Communication", "System on Chip (SoC)", "Elective IV", "Project Phase II"],
   },
   "Civil Engineering": {
-    "Semester 1": ["Mathematics I", "Mechanics", "Surveying", "Building Construction", "Fluid Mechanics"],
+    "Semester 1": FIRST_YEAR_SEM1,
+    "Semester 2": FIRST_YEAR_SEM2,
+    "Semester 3": ["Building Technology & Architectural Planning", "Mechanics of Structures", "Fluid Mechanics", "Engineering Mathematics III", "Engineering Geology"],
+    "Semester 4": ["Geotechnical Engineering", "Survey", "Concrete Technology", "Structural Analysis", "Project Management"],
+    "Semester 5": ["Hydrology & Water Resource Engineering", "Infrastructure Engineering", "Structural Design I", "Environmental Engineering I", "Fluid Mechanics II"],
+    "Semester 6": ["Structural Design II", "Environmental Engineering II", "Quantity Surveying & Valuation", "Transportation Engineering", "Remote Sensing & GIS"],
+    "Semester 7": ["Foundation Engineering", "Dams and Hydraulic Structures", "Quantity Surveying, Contracts & Tenders", "Earthquake Engineering", "Elective I"],
+    "Semester 8": ["Design of Prestressed Concrete Structures", "Green Building & Sustainability", "Construction Management", "Elective IV", "Project Phase II"],
   },
 };
 
@@ -490,10 +519,18 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
 
         const result = await response.json();
         setUploadProgress(100);
-        const uploadedNote = result.notes[0];
+        const uploadedNotes = Array.isArray(result.notes) ? result.notes : (result.notes ? [result.notes] : []);
+        const uploadedNote = uploadedNotes[0];
+        if (!uploadedNote) {
+            setScanPhase(5);
+            setStatus("error");
+            setErrorMsg("Upload completed but server returned no note records.");
+            setViewMode('report');
+            return;
+        }
         setAiResult(uploadedNote);
 
-        // Extract plagiarism report from the note
+        // Extract plagiarism report from the primary note
         if (uploadedNote.plagiarism_details) {
             try {
                 const pd = typeof uploadedNote.plagiarism_details === 'string'
@@ -503,9 +540,12 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
             } catch(e) {}
         }
 
-        if (uploadedNote.verification_status === 'rejected') {
+        const rejectedNotes = uploadedNotes.filter((n: any) => n.verification_status === 'rejected');
+        const pendingNotes = uploadedNotes.filter((n: any) => n.verification_status === 'manual_review' || (!n.verified && n.verification_status !== 'rejected'));
+        const acceptedNotes = uploadedNotes.filter((n: any) => n.verification_status !== 'rejected');
+
+        if (acceptedNotes.length === 0) {
             setScanPhase(5);
-            setUploadProgress(100);
             setStatus("error");
             let reason = "Context quality requirements not met.";
             try {
@@ -520,28 +560,33 @@ export function UploadModal({ isOpen, onClose, onUploadComplete, userProfile }) 
                     else if (details.appropriateness_score < 80) reason = "Inappropriate Content Detected.";
                 }
             } catch(e) {}
-            setErrorMsg(`Upload Rejected: ${reason}`);
+            setErrorMsg(uploadedNotes.length > 1
+              ? `All ${uploadedNotes.length} files were rejected: ${reason}`
+              : `Upload Rejected: ${reason}`);
             setViewMode('report');
-        } else if (uploadedNote.verification_status === 'manual_review') {
+        } else if (pendingNotes.length > 0 || rejectedNotes.length > 0) {
             setScanPhase(5);
-            setUploadProgress(100);
             setStatus("pending");
             let reason = "Authenticity verification required.";
-            try {
-                const details = typeof uploadedNote.verification_details === 'string' 
-                    ? JSON.parse(uploadedNote.verification_details) 
-                    : uploadedNote.verification_details;
-                if (details && (details.error || details.reason)) reason = details.error || details.reason;
-            } catch(e) {}
+            if (uploadedNotes.length > 1) {
+                const approvedCount = uploadedNotes.length - pendingNotes.length - rejectedNotes.length;
+                reason = `Batch upload complete (${uploadedNotes.length} files): ${approvedCount} auto-approved, ${pendingNotes.length} queued for review, ${rejectedNotes.length} rejected.`;
+            } else {
+                try {
+                    const details = typeof uploadedNote.verification_details === 'string' 
+                        ? JSON.parse(uploadedNote.verification_details) 
+                        : uploadedNote.verification_details;
+                    if (details && (details.error || details.reason)) reason = details.error || details.reason;
+                } catch(e) {}
+            }
             setErrorMsg(reason);
             setViewMode('report');
-            onUploadComplete?.(uploadedNote);
+            onUploadComplete?.(uploadedNotes);
         } else {
             setScanPhase(5);
-            setUploadProgress(100);
             setStatus("success");
             setViewMode('report');
-            onUploadComplete?.(uploadedNote);
+            onUploadComplete?.(uploadedNotes);
         }
     } catch (error) {
         setScanPhase(5);
