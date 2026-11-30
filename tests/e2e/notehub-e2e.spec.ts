@@ -339,6 +339,15 @@ test.describe.serial('NoteHub Full-Stack E2E Verification (Live DB)', () => {
     await page.keyboard.press('Escape');
     await expect(cmdInput).toBeHidden();
 
+    // Verify /status telemetry page via Command Palette
+    await page.keyboard.press('Control+k');
+    await expect(cmdInput).toBeVisible();
+    await cmdInput.fill('System Status');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/status$/);
+    await expect(page.getByText('All Systems Operational')).toBeVisible();
+    await expect(page.getByText('PostgreSQL Database')).toBeVisible();
+
     expect(errors).toEqual([]);
   });
 });

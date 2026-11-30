@@ -24,6 +24,7 @@ const ProfilePage = lazy(() => import('./modules/Profile').then(m => ({ default:
 const PYQAnalyzer = lazy(() => import('./modules/PYQAnalyzer').then(m => ({ default: m.PYQAnalyzer })));
 const AssessmentAI = lazy(() => import('./modules/AssessmentAI').then(m => ({ default: m.AssessmentAI })));
 const AdminModerationPage = lazy(() => import('./modules/AdminModeration').then(m => ({ default: m.AdminModerationPage })));
+const StatusPage = lazy(() => import('./modules/StatusPage').then(m => ({ default: m.StatusPage })));
 
 import { 
   notesAPI, 
@@ -691,6 +692,7 @@ export default function App() {
                 <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
                 <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} userProfile={userProfile} onRateUpdate={handleRateNote} /></ProtectedRoute>} />
+                <Route path="/status" element={<StatusPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </motion.div>

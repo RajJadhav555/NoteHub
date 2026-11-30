@@ -22,7 +22,10 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
-          pdf: ['jspdf', 'html2canvas'],
+          motion: ['framer-motion', 'cmdk'],
+          tanstack: ['@tanstack/react-query', '@tanstack/react-virtual'],
+          pdf: ['jspdf', 'html2canvas', 'pdfjs-dist'],
+          katex: ['katex', 'remark-math', 'rehype-katex'],
           realtime: ['socket.io-client', 'simple-peer'],
         },
       },

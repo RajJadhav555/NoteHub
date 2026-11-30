@@ -24,6 +24,7 @@ import {
   Hash,
   Sparkles,
   CornerDownLeft,
+  Activity,
 } from "lucide-react/dist/esm/lucide-react";
 import { API_BASE_URL, getAuthHeaders } from "../config/env";
 import { useToast } from "./ToastProvider";
@@ -140,6 +141,7 @@ export function CommandPalette({
     const items = [
       { id: "landing", label: "Home Dashboard", keywords: "home dashboard landing", icon: Home, public: true },
       { id: "notes", label: "Notes Explorer", keywords: "notes pdf materials verified", icon: BookOpen, public: true },
+      { id: "status", label: "System Status & Telemetry", keywords: "status health uptime latency database", icon: Activity, public: true },
       {
         id: "collab",
         label: "Collaborate Hub",

@@ -200,6 +200,7 @@ ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS allow_member_invites BOOLEAN D
 ALTER TABLE study_group_members ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS idx_notes_file_hash ON notes(file_hash);
+CREATE INDEX IF NOT EXISTS idx_notes_fulltext_gin ON notes USING gin (to_tsvector('english', coalesce(title, '') || ' ' || coalesce(subject, '') || ' ' || coalesce(description, '')));
 
 CREATE TABLE IF NOT EXISTS note_ratings (
   id SERIAL PRIMARY KEY,
