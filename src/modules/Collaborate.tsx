@@ -161,6 +161,10 @@ export function CollaborationPage({ userProfile }) {
   const [showInvitePanel, setShowInvitePanel] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"chat" | "library" | "goals" | "meets">("chat");
+  const [typingByRoom, setTypingByRoom] = useState<Record<string, Record<string, string>>>({});
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const lastTypingEmitRef = useRef<number>(0);
+  const typingStopTimerRef = useRef<any>(null);
   const [pomodoro, setPomodoro] = useState<PomodoroState | null>(null);
   const [libraryNotes, setLibraryNotes] = useState<LibraryNote[]>([]);
   const [groupGoals, setGroupGoals] = useState<GroupGoal[]>([]);
@@ -471,6 +475,8 @@ export function CollaborationPage({ userProfile }) {
               type: data.type || "text",
               fileName: data.fileName,
               attachmentUrl: data.attachmentUrl,
+              replyTo: data.replyTo,
+              reactions: data.reactions,
             },
           ],
         };
@@ -481,6 +487,37 @@ export function CollaborationPage({ userProfile }) {
       if (data.room === activeChannelRef.current) {
         scrollToBottom();
       }
+    });
+
+    socket.on("user_typing", (data: any) => {
+      if (!data?.room || !data?.userId) return;
+      if (String(data.userId) === String(userProfile?.id)) return;
+      setTypingByRoom((prev) => ({
+        ...prev,
+        [data.room]: {
+          ...(prev[data.room] || {}),
+          [String(data.userId)]: data.userName || "Someone",
+        },
+      }));
+    });
+
+    socket.on("user_stopped_typing", (data: any) => {
+      if (!data?.room || !data?.userId) return;
+      setTypingByRoom((prev) => {
+        const roomMap = { ...(prev[data.room] || {}) };
+        delete roomMap[String(data.userId)];
+        return { ...prev, [data.room]: roomMap };
+      });
+    });
+
+    socket.on("message_reaction_updated", (data: any) => {
+      if (!data?.room || !data?.messageId) return;
+      setChatCache((prev) => ({
+        ...prev,
+        [data.room]: (prev[data.room] || []).map((m) =>
+          m.id === data.messageId ? { ...m, reactions: data.reactions } : m
+        ),
+      }));
     });
 
     socket.on("call_user", (data) => {
@@ -1243,10 +1280,38 @@ export function CollaborationPage({ userProfile }) {
     }).catch(() => {});
   };
 
+  const handleChangeMessage = (val: string) => {
+    setNewMessage(val);
+    if (!activeChannel || !socketRef.current) return;
+
+    const now = Date.now();
+    if (val.trim() && now - lastTypingEmitRef.current > 1500) {
+      lastTypingEmitRef.current = now;
+      socketRef.current.emit("typing_start", { room: activeChannel });
+    }
+
+    if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+    typingStopTimerRef.current = setTimeout(() => {
+      socketRef.current?.emit("typing_stop", { room: activeChannel });
+    }, 2500);
+  };
+
+  const handleReactMessage = (messageId: number, emoji: string) => {
+    if (!activeChannel || !socketRef.current) return;
+    socketRef.current.emit("message_reaction", {
+      room: activeChannel,
+      messageId,
+      emoji,
+    });
+  };
+
   const handleSend = async () => {
     if (!newMessage.trim() || !activeChannel) return;
     const textToSend = newMessage.trim();
     const channel = activeChannel;
+    const replySnapshot = replyingTo
+      ? { id: replyingTo.id, user: replyingTo.user, message: replyingTo.message }
+      : undefined;
     const tempId = -Date.now();
     const optimisticMsg = {
       id: tempId,
@@ -1259,9 +1324,13 @@ export function CollaborationPage({ userProfile }) {
       avatar: userProfile?.name?.[0] || "?",
       type: "text" as const,
       status: "sending" as const,
+      replyTo: replySnapshot,
     };
 
     setNewMessage("");
+    setReplyingTo(null);
+    if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+    socketRef.current?.emit("typing_stop", { room: channel });
     setChatCache((prev) => ({
       ...prev,
       [channel]: [...(prev[channel] || []), optimisticMsg],
@@ -1305,6 +1374,7 @@ export function CollaborationPage({ userProfile }) {
         }),
         avatar: userProfile?.name?.[0] || "?",
         type: "text",
+        replyTo: replySnapshot,
       });
     } catch (e: any) {
       setChatCache((prev) => ({
@@ -2214,7 +2284,11 @@ export function CollaborationPage({ userProfile }) {
                   newMessage={newMessage}
                   isUploadingAttachment={isUploadingAttachment}
                   messagesEndRef={messagesEndRef}
-                  onChangeMessage={setNewMessage}
+                  typingUsers={Object.values(typingByRoom[activeChannel] || {})}
+                  replyingTo={replyingTo}
+                  onSetReplyingTo={setReplyingTo}
+                  onReactMessage={handleReactMessage}
+                  onChangeMessage={handleChangeMessage}
                   onSendMessage={handleSend}
                   onAttachFile={handleFileUpload}
                   onDownloadAttachment={handleDownloadAttachment}

@@ -30,6 +30,12 @@ export interface Message {
   fileName?: string;
   attachmentUrl?: string;
   status?: 'sending' | 'sent' | 'failed';
+  replyTo?: {
+    id?: number;
+    user: string;
+    message: string;
+  };
+  reactions?: Record<string, number>;
 }
 
 export interface GroupGoal {

@@ -116,12 +116,42 @@ export function CollaborateSidebar({
 
         {activeGroup ? (
           <>
-            <div className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider mt-6 mb-2 px-2 flex justify-between">
+            <div className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider mt-6 mb-2 px-2 flex justify-between items-center">
               <span>Group Members</span>
               <span className="bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 px-1.5 py-0.5 rounded text-[10px]">
                 {groupMembers.length}
               </span>
             </div>
+            {(() => {
+              const onlineInGroup = groupMembers.filter(
+                (m) => m.is_online || onlineUsers.some((o) => String(o.id) === String(m.id))
+              );
+              if (onlineInGroup.length === 0) return null;
+              return (
+                <div className="px-2 pb-2 mb-1 flex items-center justify-between">
+                  <div className="flex items-center -space-x-2">
+                    {onlineInGroup.slice(0, 5).map((m) => (
+                      <div
+                        key={`stack-${m.id}`}
+                        title={`${m.name} (Online)`}
+                        className="relative w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 border-2 border-white dark:border-stone-900 flex items-center justify-center text-[10px] font-bold text-indigo-700 dark:text-indigo-200 shadow-sm"
+                      >
+                        {m.name?.[0] || "?"}
+                        <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-white dark:border-stone-900" />
+                      </div>
+                    ))}
+                    {onlineInGroup.length > 5 && (
+                      <div className="w-7 h-7 rounded-full bg-stone-200 dark:bg-stone-800 border-2 border-white dark:border-stone-900 flex items-center justify-center text-[10px] font-mono font-bold text-stone-600 dark:text-stone-300">
+                        +{onlineInGroup.length - 5}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+                    {onlineInGroup.length} online
+                  </span>
+                </div>
+              );
+            })()}
             {[...groupMembers]
               .filter(
                 (m) =>
