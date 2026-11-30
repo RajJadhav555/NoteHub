@@ -13,6 +13,8 @@ import { API_BASE_URL, SOCKET_URL, GOOGLE_CLIENT_ID, getAuthToken } from './conf
 import ErrorBoundary from './components/ErrorBoundary';
 import { CommandPalette } from './components/CommandPalette';
 import { PageSuspenseFallback } from './components/Skeleton';
+import { queryClient, queryKeys } from './lib/queryClient';
+import { useNotesQuery, useLeaderboardQuery } from './hooks/useNoteHubQueries';
 
 const VerifiedNotesPage = lazy(() => import('./modules/Notes').then(m => ({ default: m.VerifiedNotesPage })));
 const CollaborationPage = lazy(() => import('./modules/Collaborate').then(m => ({ default: m.CollaborationPage })));
@@ -142,30 +144,33 @@ export default function App() {
   });
 
 
-  const [notes, setNotes] = useState([]);
-  const [leaderboard, setLeaderboard] = useState([]);
+  const notesQuery = useNotesQuery();
+  const leaderboardQuery = useLeaderboardQuery();
+  const notes = notesQuery.data || [];
+  const leaderboard = leaderboardQuery.data || [];
   const [chatMessages, setChatMessages] = useState([]);
 
+  const setNotes = (updater: any) => {
+    queryClient.setQueryData(queryKeys.notes.all, (prev: any[] = []) =>
+      typeof updater === 'function' ? updater(prev) : updater
+    );
+  };
 
-  // Fetch initial data & restore session
+  // Restore session & sync live user stats against leaderboard
   const loadInitialData = async () => {
     try {
       setIsLoading(true);
       setError(null);
-      const [fetchedNotes, fetchedLeaderboard] = await Promise.all([
-        notesAPI.getAllNotes(),
-        leaderboardAPI.getLeaderboard()
+      const [fetchedNotesRes, fetchedLeaderboardRes] = await Promise.all([
+        notesQuery.refetch(),
+        leaderboardQuery.refetch(),
       ]);
-      
-      setNotes(fetchedNotes || []);
-      setLeaderboard(fetchedLeaderboard || []);
-      
-      // Restore session from sessionStorage
+      const fetchedLeaderboard = fetchedLeaderboardRes.data || [];
+
       const storedUser = sessionStorage.getItem('notehub_user');
       if (storedUser) {
         try {
           const parsedUser = JSON.parse(storedUser);
-
           const liveEntry = (fetchedLeaderboard || []).find(
             (u: any) => String(u.user_id) === String(parsedUser.id)
           );
@@ -177,33 +182,32 @@ export default function App() {
           setIsLoggedIn(true);
 
           if (parsedUser.id) {
-             usersAPI.getUserById(parsedUser.id)
-                .then(freshUser => {
-                    if (freshUser) {
-                        const updatedEntry = (fetchedLeaderboard || []).find(
-                          (u: any) => String(u.user_id) === String(parsedUser.id)
-                        );
-                        const freshRank = updatedEntry ? Number(updatedEntry.rank) : liveRank;
-                        const freshPoints = updatedEntry ? Number(updatedEntry.points) : freshUser.points || 0;
-                        const freshUploads = updatedEntry ? Number(updatedEntry.uploads) : freshUser.uploads || 0;
+            usersAPI.getUserById(parsedUser.id)
+              .then(freshUser => {
+                if (freshUser) {
+                  const updatedEntry = (fetchedLeaderboard || []).find(
+                    (u: any) => String(u.user_id) === String(parsedUser.id)
+                  );
+                  const freshRank = updatedEntry ? Number(updatedEntry.rank) : liveRank;
+                  const freshPoints = updatedEntry ? Number(updatedEntry.points) : freshUser.points || 0;
+                  const freshUploads = updatedEntry ? Number(updatedEntry.uploads) : freshUser.uploads || 0;
 
-                        const mergedUser = { ...parsedUser, ...freshUser, rank: freshRank, points: freshPoints, uploads: freshUploads };
-                        setUserProfile(mergedUser);
-                        sessionStorage.setItem('notehub_user', JSON.stringify(mergedUser));
-                    }
-                })
-                .catch(err => {
-                    console.error("Failed to refresh user stats:", err);
-                    if (err?.status === 401 || /401|expired|revoked|invalid token/i.test(String(err?.message || ''))) {
-                      sessionStorage.removeItem('notehub_user');
-                      sessionStorage.removeItem('notehub_token');
-                      sessionStorage.removeItem('notehub_session_token');
-                      setUserProfile(defaultUser);
-                      setIsLoggedIn(false);
-                    }
-                });
+                  const mergedUser = { ...parsedUser, ...freshUser, rank: freshRank, points: freshPoints, uploads: freshUploads };
+                  setUserProfile(mergedUser);
+                  sessionStorage.setItem('notehub_user', JSON.stringify(mergedUser));
+                }
+              })
+              .catch(err => {
+                console.error("Failed to refresh user stats:", err);
+                if (err?.status === 401 || /401|expired|revoked|invalid token/i.test(String(err?.message || ''))) {
+                  sessionStorage.removeItem('notehub_user');
+                  sessionStorage.removeItem('notehub_token');
+                  sessionStorage.removeItem('notehub_session_token');
+                  setUserProfile(defaultUser);
+                  setIsLoggedIn(false);
+                }
+              });
           }
-
         } catch (e) {
           console.error("Failed to parse stored user", e);
           sessionStorage.removeItem('notehub_user');
@@ -211,8 +215,11 @@ export default function App() {
           setIsLoggedIn(false);
         }
       } else {
-          setUserProfile(defaultUser);
-          setIsLoggedIn(false);
+        setUserProfile(defaultUser);
+        setIsLoggedIn(false);
+      }
+      if (fetchedNotesRes.isError && fetchedLeaderboardRes.isError) {
+        setError("Failed to load application data. Please check your connection and try again.");
       }
     } catch (err) {
       console.error("Failed to load data:", err);
@@ -224,18 +231,6 @@ export default function App() {
 
   useEffect(() => {
     loadInitialData();
-
-    // Poll leaderboard every 15 seconds so active status dynamically changes
-    const pollLeaderboard = async () => {
-      try {
-        const freshLeaderboard = await leaderboardAPI.getLeaderboard();
-        setLeaderboard(freshLeaderboard || []);
-      } catch (e) {
-        // silent fail
-      }
-    };
-    const pollInterval = setInterval(pollLeaderboard, 15000);
-    return () => clearInterval(pollInterval);
   }, []);
 
   // Heartbeat for online status
@@ -264,13 +259,8 @@ export default function App() {
         transports: ['websocket', 'polling']
     });
 
-    globalSocket.on("online_status_changed", async () => {
-        try {
-            const freshLeaderboard = await leaderboardAPI.getLeaderboard();
-            setLeaderboard(freshLeaderboard || []);
-        } catch (e) {
-            console.error("Failed to fetch fresh leaderboard via socket", e);
-        }
+    globalSocket.on("online_status_changed", () => {
+        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
     });
 
     return () => {

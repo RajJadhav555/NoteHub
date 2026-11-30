@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Award, TrendingUp, Search, Upload, Crown } from "lucide-react/dist/esm/lucide-react";
 import { motion } from "framer-motion";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { UploadModal } from "../components/UploadModal";
 import { leaderboardAPI, API_BASE_URL } from "../services/api";
 import { useToast } from "../components/ToastProvider";
@@ -34,6 +35,17 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
   }, [userProfile?.id]);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const leaderboardScrollRef = useRef<HTMLDivElement>(null);
+  const filteredLeaderboard = (leaderboard || []).filter((u) =>
+    (u?.name || "").toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  const rowVirtualizer = useVirtualizer({
+    count: filteredLeaderboard.length,
+    getScrollElement: () => leaderboardScrollRef.current,
+    estimateSize: () => 74,
+    overscan: 6,
+    initialRect: { width: 600, height: 600 },
+  });
 
   const handleUploadComplete = async (uploaded) => {
     const items = Array.isArray(uploaded) ? uploaded : (uploaded ? [uploaded] : []);
@@ -212,66 +224,85 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
               </div>
             </div>
 
-            <div className="space-y-1">
-              {(leaderboard || [])
-                .filter((u) =>
-                  (u?.name || "").toLowerCase().includes(searchTerm.toLowerCase())
-                )
-                .map((user, index) => (
-                  <motion.div
-                    key={user.user_id ?? user.id ?? index}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ type: "spring", stiffness: 360, damping: 28, delay: Math.min(index * 0.03, 0.25) }}
-                    className={`p-4 rounded-xl flex items-center justify-between transition group ${
-                      user.name === userProfile.name
-                        ? "bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200/70 dark:border-indigo-800/70"
-                        : "hover:bg-stone-50 dark:hover:bg-stone-800/50 border border-transparent"
-                    }`}
-                  >
-                      <div className="flex items-center space-x-4">
-                        <div className="relative">
-                          <div
-                            className={`w-10 h-10 rounded-full text-sm font-mono tabular-nums font-bold flex items-center justify-center shrink-0 ${getRankRingStyle(index)}`}
-                          >
-                            {index + 1}
-                          </div>
-                          {user.name !== userProfile.name && (
-                            <div className="absolute -bottom-0.5 -right-0.5">
-                              {user.is_online ? (
-                                <span className="relative flex h-3.5 w-3.5" title="Online">
-                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-white dark:border-stone-900 bg-emerald-500"></span>
-                                </span>
-                              ) : (
-                                <span className="relative flex h-3.5 w-3.5" title="Offline">
-                                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-white dark:border-stone-900 bg-rose-500"></span>
-                                </span>
-                              )}
+            <div ref={leaderboardScrollRef} className="max-h-[600px] overflow-y-auto pr-1">
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  width: "100%",
+                  position: "relative",
+                }}
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const index = virtualRow.index;
+                  const user = filteredLeaderboard[index];
+                  if (!user) return null;
+                  return (
+                    <div
+                      key={user.user_id ?? user.id ?? index}
+                      data-index={index}
+                      ref={rowVirtualizer.measureElement}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                      className="pb-1"
+                    >
+                      <div
+                        className={`p-4 rounded-xl flex items-center justify-between transition group ${
+                          user.name === userProfile.name
+                            ? "bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200/70 dark:border-indigo-800/70"
+                            : "hover:bg-stone-50 dark:hover:bg-stone-800/50 border border-transparent"
+                        }`}
+                      >
+                        <div className="flex items-center space-x-4">
+                          <div className="relative">
+                            <div
+                              className={`w-10 h-10 rounded-full text-sm font-mono tabular-nums font-bold flex items-center justify-center shrink-0 ${getRankRingStyle(index)}`}
+                            >
+                              {index + 1}
                             </div>
-                          )}
-                        </div>
-                        <div>
-                          <div className={`font-semibold text-stone-900 dark:text-white flex items-center gap-2 ${user.department === departmentWar.winningDepartment && departmentWar.winningDepartment ? 'flare-glow-text' : ''}`}>
-                            {user.name}
-                            {user.department === departmentWar.winningDepartment && departmentWar.winningDepartment && <Crown className="w-4 h-4 text-yellow-500 inline-block" />}
-                            {user.name === userProfile.name && (
-                                <span className="text-xs text-indigo-500 font-bold tracking-wide">(You)</span>
+                            {user.name !== userProfile.name && (
+                              <div className="absolute -bottom-0.5 -right-0.5">
+                                {user.is_online ? (
+                                  <span className="relative flex h-3.5 w-3.5" title="Online">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-white dark:border-stone-900 bg-emerald-500"></span>
+                                  </span>
+                                ) : (
+                                  <span className="relative flex h-3.5 w-3.5" title="Offline">
+                                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-white dark:border-stone-900 bg-rose-500"></span>
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
-                          <div className="text-xs text-stone-500 font-mono tabular-nums">
-                            {user.uploads} uploads
+                          <div>
+                            <div className={`font-semibold text-stone-900 dark:text-white flex items-center gap-2 ${user.department === departmentWar.winningDepartment && departmentWar.winningDepartment ? 'flare-glow-text' : ''}`}>
+                              {user.name}
+                              {user.department === departmentWar.winningDepartment && departmentWar.winningDepartment && <Crown className="w-4 h-4 text-yellow-500 inline-block" />}
+                              {user.name === userProfile.name && (
+                                  <span className="text-xs text-indigo-500 font-bold tracking-wide">(You)</span>
+                              )}
+                            </div>
+                            <div className="text-xs text-stone-500 font-mono tabular-nums">
+                              {user.uploads} uploads
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
-                          {user.points}
+                        <div className="text-right">
+                          <div className="font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+                            {user.points}
+                          </div>
+                          <div className="text-[10px] text-stone-400 uppercase font-mono">Points</div>
                         </div>
-                        <div className="text-[10px] text-stone-400 uppercase font-mono">Points</div>
                       </div>
-                  </motion.div>
-                ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

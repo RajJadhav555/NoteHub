@@ -82,7 +82,12 @@ export function ChatPanel({
                       msg.message
                     )}
                   </div>
-                  <span className="text-[10px] text-stone-400 mt-1 mx-1">{msg.time}</span>
+                  <span className="text-[10px] text-stone-400 mt-1 mx-1 flex items-center gap-1.5">
+                    {msg.time}
+                    {msg.status === "sending" && (
+                      <span className="font-mono text-[9px] text-indigo-400 animate-pulse">Sending…</span>
+                    )}
+                  </span>
                 </div>
               </div>
             </div>

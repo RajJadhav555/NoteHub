@@ -399,6 +399,8 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
 
   const handleRate = async (ratingValue) => {
       if (!userProfile?.id) { toast.info("Please login to rate notes."); return; }
+      const previousRating = note.rating;
+      if (onRateUpdate) onRateUpdate(note.id, ratingValue);
       try {
           setIsSubmitting(true);
           const res = await fetch(`${API_BASE_URL}/notes/${note.id}/rating`, {
@@ -410,10 +412,15 @@ export function NotePreviewModal({ isOpen, onClose, note, onDownload, userProfil
               const data = await res.json();
               if (onRateUpdate) onRateUpdate(note.id, data.newAverage);
           } else {
-              const err = await res.json();
+              if (onRateUpdate) onRateUpdate(note.id, previousRating);
+              const err = await res.json().catch(() => ({}));
               toast.error(err.error || "Failed to submit rating.");
           }
-      } catch (e) { console.error("Rating error:", e); }
+      } catch (e) {
+          if (onRateUpdate) onRateUpdate(note.id, previousRating);
+          console.error("Rating error:", e);
+          toast.error("Failed to submit rating.");
+      }
       finally { setIsSubmitting(false); }
   };
 

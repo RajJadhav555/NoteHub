@@ -29,6 +29,7 @@ export interface Message {
   type?: 'text' | 'file';
   fileName?: string;
   attachmentUrl?: string;
+  status?: 'sending' | 'sent' | 'failed';
 }
 
 export interface GroupGoal {

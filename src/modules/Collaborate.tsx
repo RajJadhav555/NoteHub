@@ -1021,14 +1021,20 @@ export function CollaborationPage({ userProfile }) {
   const handleToggleGoal = async (goalId: number, completed: boolean) => {
     const ag = studyGroups.find((g) => g.name === activeChannel);
     if (!ag) return;
+    const prevGoals = groupGoals;
+    setGroupGoals((prev) =>
+      prev.map((g) => (g.id === goalId ? { ...g, is_completed: !completed } : g))
+    );
     try {
-      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, {
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, {
         method: "PATCH",
         headers: getAuthHeaders(),
         body: JSON.stringify({ is_completed: !completed }),
       });
-      loadGoals(ag.id);
+      if (!res.ok) throw new Error("Failed to update goal");
     } catch (e) {
+      setGroupGoals(prevGoals);
+      toast.error("Failed to update goal.");
       console.error("Failed to toggle goal", e);
     }
   };
@@ -1036,13 +1042,17 @@ export function CollaborationPage({ userProfile }) {
   const handleDeleteGoal = async (goalId: number) => {
     const ag = studyGroups.find((g) => g.name === activeChannel);
     if (!ag) return;
+    const prevGoals = groupGoals;
+    setGroupGoals((prev) => prev.filter((g) => g.id !== goalId));
     try {
-      await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, {
+      const res = await fetch(`${API_BASE_URL}/collaboration/groups/${ag.id}/goals/${goalId}`, {
         method: "DELETE",
         headers: getAuthHeaders(false),
       });
-      loadGoals(ag.id);
+      if (!res.ok) throw new Error("Failed to delete goal");
     } catch (e) {
+      setGroupGoals(prevGoals);
+      toast.error("Failed to delete goal.");
       console.error("Failed to delete goal", e);
     }
   };
@@ -1236,7 +1246,26 @@ export function CollaborationPage({ userProfile }) {
   const handleSend = async () => {
     if (!newMessage.trim() || !activeChannel) return;
     const textToSend = newMessage.trim();
+    const channel = activeChannel;
+    const tempId = -Date.now();
+    const optimisticMsg = {
+      id: tempId,
+      user: userProfile?.name || "Anonymous",
+      message: textToSend,
+      time: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      avatar: userProfile?.name?.[0] || "?",
+      type: "text" as const,
+      status: "sending" as const,
+    };
+
     setNewMessage("");
+    setChatCache((prev) => ({
+      ...prev,
+      [channel]: [...(prev[channel] || []), optimisticMsg],
+    }));
 
     try {
       const res = await fetch(`${API_BASE_URL}/messages/send`, {
@@ -1244,7 +1273,7 @@ export function CollaborationPage({ userProfile }) {
         headers: getAuthHeaders(),
         body: JSON.stringify({
           message: textToSend,
-          groupName: activeChannel,
+          groupName: channel,
         }),
       });
       if (!res.ok) {
@@ -1252,8 +1281,21 @@ export function CollaborationPage({ userProfile }) {
         throw new Error(err.error || "Failed to send message");
       }
       const saved = await res.json();
+      setChatCache((prev) => ({
+        ...prev,
+        [channel]: (prev[channel] || []).map((m) =>
+          m.id === tempId
+            ? {
+                ...m,
+                id: saved.id,
+                message: saved.message || m.message,
+                status: "sent" as const,
+              }
+            : m
+        ),
+      }));
       socketRef.current?.emit("send_message", {
-        room: activeChannel,
+        room: channel,
         id: saved.id,
         user: userProfile?.name || "Anonymous",
         message: saved.message,
@@ -1265,6 +1307,10 @@ export function CollaborationPage({ userProfile }) {
         type: "text",
       });
     } catch (e: any) {
+      setChatCache((prev) => ({
+        ...prev,
+        [channel]: (prev[channel] || []).filter((m) => m.id !== tempId),
+      }));
       setNewMessage(textToSend);
       toast.error(e?.message || "Failed to send message");
     }

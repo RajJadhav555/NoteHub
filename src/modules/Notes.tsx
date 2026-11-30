@@ -24,6 +24,7 @@ import { NotePreviewModal } from "../components/NotePreviewModal";
 import { API_BASE_URL, notesAPI } from "../services/api";
 import { getAuthHeaders, getAuthToken } from "../config/env";
 import { useToast } from "../components/ToastProvider";
+import { prefetchNoteDetail } from "../hooks/useNoteHubQueries";
 
 export function NotesAIChatModal({ onClose }) {
     const { confirm } = useToast();
@@ -601,6 +602,7 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 360, damping: 28, delay: Math.min(idx * 0.025, 0.2) }}
                   whileHover={{ y: -4 }}
+                  onMouseEnter={() => prefetchNoteDetail(note)}
                   className="bg-white dark:bg-stone-900 rounded-xl shadow-sm hairline-border hover:shadow-xl transition-shadow duration-300 group flex flex-col overflow-hidden h-full"
                 >
                 
