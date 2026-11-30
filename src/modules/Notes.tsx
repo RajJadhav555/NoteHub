@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import ReactMarkdown from 'react-markdown';
 import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { MarkdownRenderer } from "../components/MarkdownRenderer";
+import { streamSSE } from "../lib/sseClient";
 
 import {
   Shield,
@@ -18,6 +19,7 @@ import {
   FileText,
   Trash2,
   Pin,
+  Square,
 } from "lucide-react/dist/esm/lucide-react";
 import { UploadModal } from "../components/UploadModal";
 import { NotePreviewModal } from "../components/NotePreviewModal";
@@ -28,7 +30,7 @@ import { prefetchNoteDetail } from "../hooks/useNoteHubQueries";
 
 export function NotesAIChatModal({ onClose }) {
     const { confirm } = useToast();
-    const [messages, setMessages] = useState([
+    const [messages, setMessages] = useState<Array<{ text: string; isUser: boolean; isStreaming?: boolean }>>([
     {
       text: "Hello! I've read all the verified notes. Ask me anything about them!",
       isUser: false,
@@ -37,6 +39,7 @@ export function NotesAIChatModal({ onClose }) {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -107,40 +110,79 @@ export function NotesAIChatModal({ onClose }) {
     }
   };
 
+  const stopGenerating = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+    setMessages((prev) =>
+      prev.map((m, i) => (i === prev.length - 1 ? { ...m, isStreaming: false } : m))
+    );
+  };
+
   const sendMessage = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || isLoading) return;
 
     const userMsg = input.trim();
-    setMessages((prev) => [...prev, { text: userMsg, isUser: true }]);
+    setMessages((prev) => [
+      ...prev,
+      { text: userMsg, isUser: true },
+      { text: "", isUser: false, isStreaming: true },
+    ]);
     setInput("");
     setIsLoading(true);
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/notes-ai/chat`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ message: userMsg }),
-      });
-      const data = await response.json(); 
-      if (!response.ok) throw new Error(data.error || data.reply || "Failed to process request");
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          text: data.reply || "Sorry, I couldn't process that.",
-          isUser: false,
+    try {
+      await streamSSE({
+        url: `${API_BASE_URL}/notes-ai/chat/stream`,
+        body: { message: userMsg },
+        signal: controller.signal,
+        onChunk: (chunk) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last && !last.isUser) {
+              next[next.length - 1] = { ...last, text: last.text + chunk };
+            }
+            return next;
+          });
         },
-      ]);
-    } catch (error) {
+        onDone: (payload) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last && !last.isUser) {
+              next[next.length - 1] = {
+                ...last,
+                text: payload?.reply || last.text || "Sorry, I couldn't process that.",
+                isStreaming: false,
+              };
+            }
+            return next;
+          });
+        },
+      });
+    } catch (error: any) {
+      if (error?.name === "AbortError") return;
       console.error("AI Error:", error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          text: error.message || "Connection error. Please try again.",
-          isUser: false,
-        },
-      ]);
+      setMessages((prev) => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last && !last.isUser && !last.text) {
+          next[next.length - 1] = {
+            text: error.message || "Connection error. Please try again.",
+            isUser: false,
+            isStreaming: false,
+          };
+        } else if (last && !last.isUser) {
+          next[next.length - 1] = { ...last, isStreaming: false };
+        }
+        return next;
+      });
     } finally {
+      abortControllerRef.current = null;
       setIsLoading(false);
     }
   };
@@ -191,42 +233,19 @@ export function NotesAIChatModal({ onClose }) {
                     : "bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 rounded-tl-none"
                 }`}
               >
-                <div className="text-sm leading-relaxed prose dark:prose-invert max-w-none">
+                <div className="text-sm leading-relaxed max-w-none">
                   {msg.isUser ? (
                     <p>{msg.text}</p>
                   ) : (
-                    <ReactMarkdown 
-                      components={{
-                        p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
-                        h3: ({node, ...props}) => <h3 className="text-base font-bold mb-2 mt-1 text-indigo-600 dark:text-indigo-400" {...props} />,
-                        ul: ({node, ...props}) => <ul className="list-disc pl-4 mb-2 space-y-1" {...props} />,
-                        ol: ({node, ...props}) => <ol className="list-decimal pl-4 mb-2 space-y-1" {...props} />,
-                        li: ({node, ...props}) => <li className="mb-0.5" {...props} />,
-                        strong: ({node, ...props}) => <strong className="font-bold text-stone-900 dark:text-white" {...props} />,
-                        hr: () => <hr className="my-3 border-stone-200 dark:border-stone-700" />,
-                        code: ({node, inline, ...props}) => (
-                          inline 
-                          ? <code className="bg-stone-100 dark:bg-stone-900 px-1 rounded text-xs font-mono" {...props} />
-                          : <code className="block bg-stone-100 dark:bg-stone-900 p-2 rounded text-xs font-mono my-2 overflow-x-auto" {...props} />
-                        )
-                      }}
-                    >
-                      {msg.text}
-                    </ReactMarkdown>
+                    <MarkdownRenderer
+                      content={msg.text || (msg.isStreaming ? "Thinking..." : "")}
+                      isStreaming={Boolean(msg.isStreaming)}
+                    />
                   )}
                 </div>
               </div>
             </div>
           ))}
-          {isLoading && (
-            <div className="flex justify-start">
-              <div className="bg-white dark:bg-stone-800 rounded-2xl rounded-tl-none p-4 shadow-sm border border-stone-200 dark:border-stone-700 flex items-center gap-2">
-                <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
-              </div>
-            </div>
-          )}
           <div ref={messagesEndRef} />
         </div>
 
@@ -240,13 +259,25 @@ export function NotesAIChatModal({ onClose }) {
             className="flex-1 px-4 py-3 bg-stone-50 dark:bg-stone-950/50 border border-stone-200 dark:border-stone-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition text-stone-900 dark:text-white"
             onKeyPress={(e) => e.key === "Enter" && sendMessage()}
           />
-          <button
-            onClick={sendMessage}
-            disabled={isLoading || !input.trim()}
-            className="p-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/20 active:scale-95 transform"
-          >
-            <Upload className="w-5 h-5 rotate-90" />
-          </button>
+          {isLoading ? (
+            <button
+              type="button"
+              onClick={stopGenerating}
+              className="px-3.5 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition shadow-lg shadow-rose-500/20 flex items-center gap-1.5 text-xs font-semibold"
+              title="Stop Generating"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              Stop
+            </button>
+          ) : (
+            <button
+              onClick={sendMessage}
+              disabled={!input.trim()}
+              className="p-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/20 active:scale-95 transform"
+            >
+              <Upload className="w-5 h-5 rotate-90" />
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
-import ReactMarkdown from 'react-markdown';
 import { API_BASE_URL, getAuthHeaders, getAuthToken } from '../config/env';
+import { MarkdownRenderer } from "../components/MarkdownRenderer";
+import { streamSSE } from "../lib/sseClient";
 import {
   Brain,
   Sparkles,
@@ -14,14 +15,15 @@ import {
   ArrowLeft,
   CircleCheck as CheckCircle2,
   Clock,
-  BookOpen
+  BookOpen,
+  Square
 } from "lucide-react/dist/esm/lucide-react";
 import { careerAPI } from "../services/api";
 import { useToast } from "../components/ToastProvider";
 
 export function CareerGuidance({ userProfile }) {
   const { toast, confirm } = useToast();
-  const [messages, setMessages] = useState([
+  const [messages, setMessages] = useState<Array<{ type: string; content: string; timestamp: Date; isError?: boolean; isStreaming?: boolean }>>([
     {
       type: "ai",
       content: `Hello ${userProfile.name}! I'm your AI Career Advisor. I've analyzed your profile and I'm here to help guide your academic and career journey. With ${userProfile.points} points and rank #${userProfile.rank}, you're doing great! What would you like to explore today?`,
@@ -237,8 +239,24 @@ export function CareerGuidance({ userProfile }) {
     },
   ];
 
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const [checkedMilestones, setCheckedMilestones] = useState<Record<string, boolean>>({});
+
+  const stopCareerStream = () => {
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    setIsTyping(false);
+    setMessages((prev) =>
+      prev.map((m, i) => (i === prev.length - 1 ? { ...m, isStreaming: false } : m))
+    );
+  };
+
   const handleSendMessage = async () => {
-    if (!inputMessage.trim()) return;
+    if (!inputMessage.trim() || isTyping) return;
+    if (!userProfile.id) {
+      toast.info("Please log in to chat with the AI Career Advisor.");
+      return;
+    }
 
     const userMessage = {
       type: "user",
@@ -246,31 +264,69 @@ export function CareerGuidance({ userProfile }) {
       timestamp: new Date(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
     const currentInput = inputMessage;
+    setMessages((prev) => [
+      ...prev,
+      userMessage,
+      { type: "ai", content: "", timestamp: new Date(), isStreaming: true },
+    ]);
     setInputMessage("");
     setIsTyping(true);
 
-    try {
-      const response = await careerAPI.chat(currentInput);
-      
-      const aiMsg = {
-        type: "ai",
-        content: response.message || response.text || "I apologize, I couldn't process that request.",
-        timestamp: new Date(),
-      };
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
 
-      setMessages((prev) => [...prev, aiMsg]);
-    } catch (error) {
+    try {
+      await streamSSE({
+        url: `${API_BASE_URL}/career/chat/stream`,
+        body: { message: currentInput },
+        signal: controller.signal,
+        onChunk: (chunk) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last: any = next[next.length - 1];
+            if (last && last.type === "ai") {
+              next[next.length - 1] = { ...last, content: last.content + chunk };
+            }
+            return next;
+          });
+        },
+        onDone: (payload) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last: any = next[next.length - 1];
+            if (last && last.type === "ai") {
+              next[next.length - 1] = {
+                ...last,
+                content: payload?.message || last.content || "I apologize, I couldn't process that request.",
+                isStreaming: false,
+              };
+            }
+            return next;
+          });
+        },
+      });
+    } catch (error: any) {
+      if (error?.name === "AbortError") return;
       console.error("Career AI Error:", error);
-      const errorMsg = {
-        type: "ai",
-        content: "Sorry, I'm having trouble connecting to the server. Please try again later.",
-        timestamp: new Date(),
-        isError: true
-      };
-      setMessages((prev) => [...prev, errorMsg]);
+      setMessages((prev) => {
+        const next = [...prev];
+        const last: any = next[next.length - 1];
+        if (last && last.type === "ai" && !last.content) {
+          next[next.length - 1] = {
+            type: "ai",
+            content: "Sorry, I'm having trouble connecting to the server. Please try again later.",
+            timestamp: new Date(),
+            isError: true,
+            isStreaming: false,
+          };
+        } else if (last && last.type === "ai") {
+          next[next.length - 1] = { ...last, isStreaming: false };
+        }
+        return next;
+      });
     } finally {
+      chatAbortRef.current = null;
       setIsTyping(false);
     }
   };
@@ -279,6 +335,8 @@ export function CareerGuidance({ userProfile }) {
     if (!selectedCareer) return;
     
     setIsGeneratingRoadmap(true);
+    setAiRoadmap("");
+    setCheckedMilestones({});
     const duration = selectedDuration === "Custom Weeks" ? `${customWeeks} Weeks` : selectedDuration;
     
     try {
@@ -288,8 +346,16 @@ export function CareerGuidance({ userProfile }) {
       Format the response as a clear, structured Markdown roadmap that I can render.
       Start with a brief encouraging sentence.`;
       
-      const response = await careerAPI.chat(prompt, { saveHistory: false, mode: 'roadmap' });
-      setAiRoadmap(response.message || response.text);
+      await streamSSE({
+        url: `${API_BASE_URL}/career/chat/stream`,
+        body: { message: prompt, saveHistory: false, mode: 'roadmap' },
+        onChunk: (chunk) => {
+          setAiRoadmap((prev) => (prev || "") + chunk);
+        },
+        onDone: (payload) => {
+          if (payload?.message) setAiRoadmap(payload.message);
+        },
+      });
     } catch (error) {
       console.error("Roadmap Generation Error:", error);
       toast.error("Failed to generate custom roadmap. Please try again.");
@@ -415,44 +481,15 @@ export function CareerGuidance({ userProfile }) {
                         {msg.type === 'user' ? (
                           <p>{msg.content}</p>
                         ) : (
-                          <ReactMarkdown
-                            components={{
-                              p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
-                              h3: ({node, ...props}) => <h3 className="text-base font-bold mb-2 mt-1 text-purple-600 dark:text-purple-400" {...props} />,
-                              ul: ({node, ...props}) => <ul className="list-disc pl-4 mb-2 space-y-1" {...props} />,
-                              ol: ({node, ...props}) => <ol className="list-decimal pl-4 mb-2 space-y-1" {...props} />,
-                              li: ({node, ...props}) => <li className="mb-0.5" {...props} />,
-                              strong: ({node, ...props}) => <strong className="font-bold text-stone-900 dark:text-white" {...props} />,
-                              hr: () => <hr className="my-3 border-stone-200 dark:border-stone-700" />,
-                            }}
-                          >
-                            {msg.content}
-                          </ReactMarkdown>
+                          <MarkdownRenderer
+                            content={msg.content || ((msg as any).isStreaming ? "Thinking..." : "")}
+                            isStreaming={Boolean((msg as any).isStreaming)}
+                          />
                         )}
                       </div>
                     </div>
                   </div>
                 ))}
-                {isTyping && (
-                  <div className="flex items-start space-x-2">
-                    <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
-                      <Brain className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    </div>
-                    <div className="px-4 py-3 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-800 rounded-2xl rounded-tl-sm shadow-sm">
-                      <div className="flex space-x-1.5">
-                        <div className="w-2 h-2 bg-stone-400 rounded-full animate-bounce"></div>
-                        <div
-                          className="w-2 h-2 bg-stone-400 rounded-full animate-bounce"
-                          style={{ animationDelay: "150ms" }}
-                        ></div>
-                        <div
-                          className="w-2 h-2 bg-stone-400 rounded-full animate-bounce"
-                          style={{ animationDelay: "300ms" }}
-                        ></div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Chat Input */}
@@ -467,13 +504,25 @@ export function CareerGuidance({ userProfile }) {
                       disabled={isTyping || !userProfile.id}
                       className="flex-1 bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm shadow-sm disabled:opacity-50 text-stone-900 dark:text-white"
                     />
-                    <button
-                      onClick={handleSendMessage}
-                      disabled={isTyping || !inputMessage.trim() || !userProfile.id}
-                      className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 py-3 rounded-xl transition-colors shadow-sm flex items-center justify-center font-medium"
-                    >
-                      <Send className="w-5 h-5" />
-                    </button>
+                    {isTyping ? (
+                      <button
+                        type="button"
+                        onClick={stopCareerStream}
+                        className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-3 rounded-xl transition-colors shadow-sm flex items-center gap-1.5 text-xs font-semibold"
+                        title="Stop Generating"
+                      >
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                        Stop
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleSendMessage}
+                        disabled={!inputMessage.trim() || !userProfile.id}
+                        className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 py-3 rounded-xl transition-colors shadow-sm flex items-center justify-center font-medium"
+                      >
+                        <Send className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                   {!userProfile.id && (
                     <p className="text-xs text-red-500 mt-2 text-center">
@@ -587,20 +636,50 @@ export function CareerGuidance({ userProfile }) {
 
                     <div ref={roadmapRef} className="bg-white dark:bg-stone-900 rounded-xl p-8 border border-stone-200 dark:border-stone-800 shadow-sm relative overflow-hidden">
                         {aiRoadmap ? (
-                            <div className="prose dark:prose-invert max-w-none">
-                                <ReactMarkdown
-                                    components={{
-                                        h1: ({node, ...props}) => <h1 className="text-3xl font-bold mb-4" {...props} />,
-                                        h2: ({node, ...props}) => <h2 className="text-2xl font-bold mt-8 mb-4 text-indigo-600 border-b pb-2 border-stone-100 dark:border-stone-800" {...props} />,
-                                        h3: ({node, ...props}) => <h3 className="text-xl font-bold mt-6 mb-2 text-stone-900 dark:text-white" {...props} />,
-                                        ul: ({node, ...props}) => <ul className="list-disc pl-6 space-y-2 my-4" {...props} />,
-                                        li: ({node, ...props}) => <li className="text-stone-700 dark:text-stone-300" {...props} />,
-                                        strong: ({node, ...props}) => <strong className="text-indigo-600 dark:text-indigo-400 font-bold" {...props} />,
-                                        hr: () => <hr className="my-8 border-stone-100 dark:border-stone-800" />,
-                                    }}
-                                >
-                                    {aiRoadmap}
-                                </ReactMarkdown>
+                            <div className="space-y-6">
+                                {(() => {
+                                    const milestoneHeadings = Array.from(aiRoadmap.matchAll(/^###\s+(.+)$/gm)).map((m) => m[1].trim());
+                                    if (milestoneHeadings.length === 0) return null;
+                                    const completedCount = milestoneHeadings.filter((h) => checkedMilestones[h]).length;
+                                    return (
+                                        <div className="p-4 rounded-xl bg-stone-50 dark:bg-stone-950/60 border border-stone-200/80 dark:border-stone-800">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                                    Interactive Milestone Tracker
+                                                </span>
+                                                <span className="font-mono text-xs tabular-nums text-stone-500">
+                                                    {completedCount}/{milestoneHeadings.length} completed
+                                                </span>
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                {milestoneHeadings.map((heading) => {
+                                                    const done = Boolean(checkedMilestones[heading]);
+                                                    return (
+                                                        <button
+                                                            key={heading}
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setCheckedMilestones((prev) => ({
+                                                                    ...prev,
+                                                                    [heading]: !prev[heading],
+                                                                }))
+                                                            }
+                                                            className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left text-xs font-medium transition ${
+                                                                done
+                                                                    ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 line-through"
+                                                                    : "bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 hover:border-indigo-300"
+                                                            }`}
+                                                        >
+                                                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${done ? "text-emerald-500" : "text-stone-300 dark:text-stone-600"}`} />
+                                                            <span className="truncate">{heading}</span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+                                <MarkdownRenderer content={aiRoadmap} isStreaming={isGeneratingRoadmap} />
                             </div>
                         ) : (
                             <>
