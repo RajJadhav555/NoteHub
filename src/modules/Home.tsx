@@ -25,9 +25,17 @@ import {
   AlertCircle,
 } from "lucide-react/dist/esm/lucide-react";
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { DashboardRecentNoteSkeleton, LeaderboardRowSkeleton } from '../components/Skeleton';
 
 
 import { notesAPI, leaderboardAPI, statsAPI } from "../services/api";
+
+const handleSpotlightMove = (e: any) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
+};
 
 // The Dashboard component for logged-in users
 function StudentDashboard({ userProfile, onNoteClick }) {
@@ -137,74 +145,54 @@ function StudentDashboard({ userProfile, onNoteClick }) {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white dark:bg-stone-900 p-6 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-800 flex items-center gap-4 hover:shadow-md transition">
-            <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center text-xl">
-              🏆
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-stone-900 dark:text-white">
-                {userProfile?.points || 0}
+          {[
+            { icon: "🏆", bg: "bg-indigo-100 dark:bg-indigo-900/30", value: userProfile?.points || 0, label: "Total Points" },
+            { icon: "📤", bg: "bg-emerald-100 dark:bg-emerald-900/30", value: userProfile?.uploads || 0, label: "Uploads" },
+            { icon: "✅", bg: "bg-blue-100 dark:bg-blue-900/30", value: userProfile?.verifiedNotes || 0, label: "Verified" },
+            { icon: "🏅", bg: "bg-amber-100 dark:bg-amber-900/30", value: `#${userProfile?.rank || "-"}`, label: "Global Rank" },
+          ].map((stat, idx) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 360, damping: 28, delay: idx * 0.04 }}
+              whileHover={{ y: -2 }}
+              onMouseMove={handleSpotlightMove}
+              className="spotlight-card bg-white dark:bg-stone-900 p-6 rounded-2xl shadow-sm hairline-border flex items-center gap-4 hover:shadow-md transition-shadow"
+            >
+              <div className={`w-12 h-12 ${stat.bg} rounded-xl flex items-center justify-center text-xl shrink-0`}>
+                {stat.icon}
               </div>
-
-              <div className="text-xs text-stone-500 font-medium uppercase tracking-wide">
-                Total Points
+              <div>
+                <div className="text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-white">
+                  {stat.value}
+                </div>
+                <div className="text-xs text-stone-500 font-medium uppercase tracking-wide">
+                  {stat.label}
+                </div>
               </div>
-            </div>
-          </div>
-          <div className="bg-white dark:bg-stone-900 p-6 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-800 flex items-center gap-4 hover:shadow-md transition">
-            <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl flex items-center justify-center text-xl">
-              📤
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-stone-900 dark:text-white">
-                {userProfile?.uploads || 0}
-              </div>
-
-              <div className="text-xs text-stone-500 font-medium uppercase tracking-wide">
-                Uploads
-              </div>
-            </div>
-          </div>
-          <div className="bg-white dark:bg-stone-900 p-6 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-800 flex items-center gap-4 hover:shadow-md transition">
-            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center text-xl">
-              ✅
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-stone-900 dark:text-white">
-                {userProfile?.verifiedNotes || 0}
-              </div>
-
-              <div className="text-xs text-stone-500 font-medium uppercase tracking-wide">
-                Verified
-              </div>
-            </div>
-          </div>
-          <div className="bg-white dark:bg-stone-900 p-6 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-800 flex items-center gap-4 hover:shadow-md transition">
-            <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 rounded-xl flex items-center justify-center text-xl">
-              🏅
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-stone-900 dark:text-white">
-                #{userProfile?.rank || "-"}
-              </div>
-
-              <div className="text-xs text-stone-500 font-medium uppercase tracking-wide">
-                Global Rank
-              </div>
-            </div>
-          </div>
+            </motion.div>
+          ))}
         </div>
 
         {/* Quick Actions */}
         <div>
-          <h2 className="text-xl font-bold text-stone-900 dark:text-white mb-4 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-500" />
-            Quick Actions
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-indigo-500" />
+              Quick Actions
+            </h2>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-stone-400">
+              Press <kbd className="kbd-badge">⌘K</kbd> to jump anywhere
+            </span>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <button
+            <motion.button
+              whileHover={{ y: -3 }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
+              onMouseMove={handleSpotlightMove}
               onClick={() => navigate("/notes")}
-              className="group p-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 hover:border-indigo-500 dark:hover:border-indigo-500 transition text-left shadow-sm hover:shadow-md"
+              className="spotlight-card group p-6 bg-white dark:bg-stone-900 rounded-2xl hairline-border hover:border-indigo-500/70 dark:hover:border-indigo-500/70 transition text-left shadow-sm hover:shadow-md"
             >
               <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition">
                 <BookOpen className="w-6 h-6" />
@@ -215,11 +203,14 @@ function StudentDashboard({ userProfile, onNoteClick }) {
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 Find study materials for your courses
               </p>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
+              whileHover={{ y: -3 }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
+              onMouseMove={handleSpotlightMove}
               onClick={() => navigate("/pyq")}
-              className="group p-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 hover:border-indigo-500 dark:hover:border-indigo-500 transition text-left shadow-sm hover:shadow-md"
+              className="spotlight-card group p-6 bg-white dark:bg-stone-900 rounded-2xl hairline-border hover:border-indigo-500/70 dark:hover:border-indigo-500/70 transition text-left shadow-sm hover:shadow-md"
             >
               <div className="w-12 h-12 bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition">
                 <Brain className="w-6 h-6" />
@@ -230,11 +221,14 @@ function StudentDashboard({ userProfile, onNoteClick }) {
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 Analyze past year questions with AI
               </p>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
+              whileHover={{ y: -3 }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
+              onMouseMove={handleSpotlightMove}
               onClick={() => navigate("/gamify")}
-              className="group p-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 hover:border-indigo-500 dark:hover:border-indigo-500 transition text-left shadow-sm hover:shadow-md"
+              className="spotlight-card group p-6 bg-white dark:bg-stone-900 rounded-2xl hairline-border hover:border-indigo-500/70 dark:hover:border-indigo-500/70 transition text-left shadow-sm hover:shadow-md"
             >
               <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition">
                 <Award className="w-6 h-6" />
@@ -245,11 +239,14 @@ function StudentDashboard({ userProfile, onNoteClick }) {
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 See where you stand among peers
               </p>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
+              whileHover={{ y: -3 }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
+              onMouseMove={handleSpotlightMove}
               onClick={() => navigate("/profile")}
-              className="group p-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 hover:border-indigo-500 dark:hover:border-indigo-500 transition text-left shadow-sm hover:shadow-md"
+              className="spotlight-card group p-6 bg-white dark:bg-stone-900 rounded-2xl hairline-border hover:border-indigo-500/70 dark:hover:border-indigo-500/70 transition text-left shadow-sm hover:shadow-md"
             >
               <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition">
                 <Shield className="w-6 h-6" />
@@ -260,7 +257,7 @@ function StudentDashboard({ userProfile, onNoteClick }) {
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 Verify your ID for bonus multipliers
               </p>
-            </button>
+            </motion.button>
           </div>
         </div>
 
@@ -283,12 +280,7 @@ function StudentDashboard({ userProfile, onNoteClick }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {isLoading ? (
-                [1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="h-48 bg-stone-200 dark:bg-stone-800 rounded-xl animate-pulse"
-                  ></div>
-                ))
+                [1, 2].map((i) => <DashboardRecentNoteSkeleton key={i} />)
               ) : recentNotes.length > 0 ? (
                 recentNotes.map((note) => (
                   <div
@@ -351,14 +343,11 @@ function StudentDashboard({ userProfile, onNoteClick }) {
                 Top Students
               </h2>
             </div>
-            <div className="bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-800 overflow-hidden">
+            <div className="bg-white dark:bg-stone-900 rounded-xl hairline-border overflow-hidden">
               {isLoading ? (
-                <div className="p-4 space-y-4">
+                <div>
                   {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="h-12 bg-stone-100 dark:bg-stone-800 rounded-lg animate-pulse"
-                    ></div>
+                    <LeaderboardRowSkeleton key={i} />
                   ))}
                 </div>
               ) : topStudents.length > 0 ? (
@@ -545,13 +534,22 @@ export function HomePage({
 
           <div className="grid md:grid-cols-3 gap-8">
             {features.map((feature, i) => (
-              <div key={i} className="group p-8 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-indigo-500/50 hover:shadow-xl transition-all duration-300">
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ type: "spring", stiffness: 320, damping: 26, delay: i * 0.08 }}
+                whileHover={{ y: -4 }}
+                onMouseMove={handleSpotlightMove}
+                className="spotlight-card group p-8 rounded-2xl bg-white dark:bg-stone-900 hairline-border hover:border-indigo-500/50 hover:shadow-xl transition-shadow duration-300"
+              >
                  <div className={`w-16 h-16 bg-gradient-to-br ${feature.color} rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform`}>
                     <feature.icon className="w-8 h-8 text-white" />
                 </div>
                 <h3 className="text-xl font-bold text-stone-900 dark:text-white mb-3">{feature.title}</h3>
                 <p className="text-stone-500 dark:text-stone-400 leading-relaxed">{feature.description}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>

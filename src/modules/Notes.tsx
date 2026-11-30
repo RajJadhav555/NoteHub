@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import ReactMarkdown from 'react-markdown';
+import { useSearchParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 
 import {
   Shield,
@@ -252,11 +254,22 @@ export function NotesAIChatModal({ onClose }) {
 
 export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, onAddNote, onDeleteNote, onRateUpdate, initialNote, onClearInitialNote, refreshUserProfile }) {
   const { toast, confirm } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterVerified, setFilterVerified] = useState("all");
   const [showAIModal, setShowAIModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewNote, setPreviewNote] = useState(null);
+
+  // Open Upload Modal if navigated with ?upload=1 (e.g. from Cmd+K Command Palette)
+  useEffect(() => {
+    if (searchParams.get("upload") === "1" && userProfile?.email) {
+      setShowUploadModal(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("upload");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, userProfile?.email]);
 
   // Handle auto-open of note from Dashboard redirect
   useEffect(() => {
@@ -538,22 +551,58 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
              </div>
              
              {!isVisitor && (
-               <select
-                 value={filterVerified}
-                 onChange={(e) => setFilterVerified(e.target.value)}
-                 className="px-4 py-2 bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-               >
-                 <option value="all">All Notes</option>
-                 <option value="verified">Verified Only</option>
-                 <option value="unverified">Pending Verification</option>
-                 <option value="rejected">Rejected Notes</option>
-               </select>
+               <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-stone-100/90 dark:bg-stone-950 border border-stone-200/70 dark:border-stone-800/80">
+                 {[
+                   { id: "all", label: "All Notes" },
+                   { id: "verified", label: "Verified" },
+                   { id: "unverified", label: "Pending" },
+                   { id: "rejected", label: "Rejected" },
+                 ].map((tab) => {
+                   const active = filterVerified === tab.id;
+                   return (
+                     <button
+                       key={tab.id}
+                       type="button"
+                       onClick={() => setFilterVerified(tab.id)}
+                       className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors z-10 ${
+                         active
+                           ? "text-indigo-700 dark:text-indigo-300"
+                           : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
+                       }`}
+                     >
+                       {active && (
+                         <motion.span
+                           layoutId="notes-filter-pill"
+                           transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                           className="absolute inset-0 rounded-lg bg-white dark:bg-stone-800 shadow-sm border border-stone-200/70 dark:border-stone-700/80 -z-10"
+                         />
+                       )}
+                       {tab.label}
+                     </button>
+                   );
+                 })}
+               </div>
              )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredNotes.map((note) => (
-              <div key={note.id} className="bg-white dark:bg-stone-900 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 hover:shadow-xl transition-all duration-300 group flex flex-col overflow-hidden h-full">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${filterVerified}-${selectedCourse}-${selectedYear}-${selectedSemester}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            >
+              {filteredNotes.map((note, idx) => (
+                <motion.div
+                  key={note.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 28, delay: Math.min(idx * 0.025, 0.2) }}
+                  whileHover={{ y: -4 }}
+                  className="bg-white dark:bg-stone-900 rounded-xl shadow-sm hairline-border hover:shadow-xl transition-shadow duration-300 group flex flex-col overflow-hidden h-full"
+                >
                 
                 {/* Visual Thumbnail Header - Click to View */}
                 <div 
@@ -692,9 +741,10 @@ export function VerifiedNotesPage({ notes, onVerify, onDownload, userProfile, on
                       </div>
                    </div>
                 </div>
-              </div>
-            ))}
-          </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
           
           {filteredNotes.length === 0 && (
               <div className="text-center py-20 text-stone-500">

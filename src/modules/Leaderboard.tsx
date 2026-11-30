@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Award, TrendingUp, Search, Upload, Crown } from "lucide-react/dist/esm/lucide-react";
+import { motion } from "framer-motion";
 import { UploadModal } from "../components/UploadModal";
 import { leaderboardAPI, API_BASE_URL } from "../services/api";
 import { useToast } from "../components/ToastProvider";
@@ -119,17 +120,22 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
                   </p>
               </div>
 
-              <div className="bg-stone-50 dark:bg-stone-800/50 rounded-lg p-4 border border-stone-100 dark:border-stone-700">
+              <div className="bg-stone-50 dark:bg-stone-800/50 rounded-lg p-4 hairline-border">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-stone-500 text-sm">Rank Progress</span>
-                  <span className="text-2xl font-bold text-stone-900 dark:text-white">
+                  <span className="text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-white">
                     #{userProfile.rank}
                   </span>
                 </div>
                 <div className="w-full bg-stone-200 dark:bg-stone-700 h-1.5 rounded-full overflow-hidden">
-                     <div className="bg-indigo-500 h-full rounded-full transition-all duration-1000" style={{ width: `${rankProgress}%` }}></div>
+                     <motion.div
+                       initial={{ width: 0 }}
+                       animate={{ width: `${rankProgress}%` }}
+                       transition={{ type: "spring", stiffness: 120, damping: 20 }}
+                       className="bg-indigo-500 h-full rounded-full"
+                     />
                 </div>
-                <p className="text-[10px] text-stone-400 mt-2 text-right uppercase font-bold tracking-widest">
+                <p className="text-[10px] font-mono tabular-nums text-stone-400 mt-2 text-right uppercase font-bold tracking-widest">
                   {userProfile.points} / {Math.round(nextRankPoints)} PTS
                 </p>
               </div>
@@ -206,24 +212,27 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
               </div>
             </div>
 
-            <div className="space-y-0divide-y divide-stone-100 dark:divide-stone-800">
+            <div className="space-y-1">
               {(leaderboard || [])
                 .filter((u) =>
                   (u?.name || "").toLowerCase().includes(searchTerm.toLowerCase())
                 )
                 .map((user, index) => (
-                  <div
+                  <motion.div
                     key={user.user_id ?? user.id ?? index}
-                    className={`p-4 rounded-lg flex items-center justify-between transition group ${
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ type: "spring", stiffness: 360, damping: 28, delay: Math.min(index * 0.03, 0.25) }}
+                    className={`p-4 rounded-xl flex items-center justify-between transition group ${
                       user.name === userProfile.name
-                        ? "bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-800"
+                        ? "bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200/70 dark:border-indigo-800/70"
                         : "hover:bg-stone-50 dark:hover:bg-stone-800/50 border border-transparent"
                     }`}
                   >
                       <div className="flex items-center space-x-4">
                         <div className="relative">
                           <div
-                            className={`w-10 h-10 rounded-full text-sm font-bold flex items-center justify-center shrink-0 ${getRankRingStyle(index)}`}
+                            className={`w-10 h-10 rounded-full text-sm font-mono tabular-nums font-bold flex items-center justify-center shrink-0 ${getRankRingStyle(index)}`}
                           >
                             {index + 1}
                           </div>
@@ -250,18 +259,18 @@ export function GamificationPage({ leaderboard: initialLeaderboard, userProfile,
                                 <span className="text-xs text-indigo-500 font-bold tracking-wide">(You)</span>
                             )}
                           </div>
-                          <div className="text-xs text-stone-500">
+                          <div className="text-xs text-stone-500 font-mono tabular-nums">
                             {user.uploads} uploads
                           </div>
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-indigo-600 dark:text-indigo-400">
+                        <div className="font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
                           {user.points}
                         </div>
-                        <div className="text-[10px] text-stone-400 uppercase">Points</div>
+                        <div className="text-[10px] text-stone-400 uppercase font-mono">Points</div>
                       </div>
-                  </div>
+                  </motion.div>
                 ))}
             </div>
           </div>

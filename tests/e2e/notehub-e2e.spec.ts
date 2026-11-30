@@ -307,4 +307,38 @@ test.describe.serial('NoteHub Full-Stack E2E Verification (Live DB)', () => {
     const afterBody = await histAfter.json();
     expect(afterBody.history).toHaveLength(beforeHistory.length);
   });
+
+  test('6. Wave A Command Palette (Ctrl+K) opens, searches, toggles theme, and navigates', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Open Command Palette' })).toBeVisible();
+
+    // Open via Ctrl+K keyboard shortcut
+    await page.keyboard.press('Control+k');
+    const cmdInput = page.getByPlaceholder('Search notes, AI tools, study groups, or actions...');
+    await expect(cmdInput).toBeVisible();
+
+    // Toggle theme via Command Palette
+    await cmdInput.fill('Switch to Dark Theme');
+    await page.keyboard.press('Enter');
+    await expect(cmdInput).toBeHidden();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+
+    // Re-open via `/` shortcut and navigate to Notes Explorer
+    await page.keyboard.press('/');
+    await expect(cmdInput).toBeVisible();
+    await cmdInput.fill('Notes Explorer');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/notes$/);
+
+    // Escape closes palette cleanly
+    await page.keyboard.press('Control+k');
+    await expect(cmdInput).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(cmdInput).toBeHidden();
+
+    expect(errors).toEqual([]);
+  });
 });

@@ -2,7 +2,8 @@ import React from 'react';
 // @ts-ignore
 const { useState, useEffect, useRef, Suspense, lazy } = React;
 // @ts-ignore
-import { BookOpen, Menu, X, ChevronDown, Sun, Moon } from 'lucide-react';
+import { BookOpen, Menu, X, ChevronDown, Sun, Moon, Search } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { LoginPage } from './modules/Login';
 import { HomePage as LandingPage } from './modules/Home';
@@ -10,6 +11,8 @@ import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-
 import { io } from "socket.io-client";
 import { API_BASE_URL, SOCKET_URL, GOOGLE_CLIENT_ID, getAuthToken } from './config/env';
 import ErrorBoundary from './components/ErrorBoundary';
+import { CommandPalette } from './components/CommandPalette';
+import { PageSuspenseFallback } from './components/Skeleton';
 
 const VerifiedNotesPage = lazy(() => import('./modules/Notes').then(m => ({ default: m.VerifiedNotesPage })));
 const CollaborationPage = lazy(() => import('./modules/Collaborate').then(m => ({ default: m.CollaborationPage })));
@@ -85,6 +88,7 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showLoginMenu, setShowLoginMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(sessionStorage.getItem('notehub_user') && getAuthToken()));
   
@@ -383,11 +387,13 @@ export default function App() {
   const renderNavigation = () => {
     // Only apply transparent/marketing style if on landing page AND NOT LOGGED IN
     // Simplified Navbar for stability across all slides
-    const navBackground = 'bg-white/80 dark:bg-stone-900/80 backdrop-blur-md shadow-sm';
+    const navBackground = scrolled
+      ? 'surface-glass border-b border-stone-200/70 dark:border-stone-800/80 shadow-sm'
+      : 'surface-glass border-b border-stone-200/50 dark:border-stone-800/60';
     
     const textColor = 'text-stone-600 dark:text-stone-400 hover:text-indigo-600 dark:hover:text-indigo-400';
 
-    const activeLinkClass = "text-indigo-600 dark:text-indigo-400 font-semibold bg-indigo-50 dark:bg-indigo-900/20";
+    const activeLinkClass = "text-indigo-600 dark:text-indigo-400 font-semibold";
     const inactiveLinkClass = textColor;
 
     const logoText = 'text-stone-900 dark:text-white';
@@ -429,14 +435,22 @@ export default function App() {
             <div className="hidden md:flex items-center space-x-1">
               {navItems.map((item) => {
                  if (!item.public && !isLoggedIn) return null; // Hide restricted items for visitors
+                 const isActive = (location.pathname === '/' && item.id === 'landing') || (location.pathname === `/${item.id}`);
                  return (
                   <button
                     key={item.id}
                     onClick={() => handleNavigation(item)}
-                    className={`px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-all duration-200 ${
-                      (location.pathname === '/' && item.id === 'landing') || (location.pathname === `/${item.id}`) ? activeLinkClass : inactiveLinkClass
+                    className={`relative px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors duration-200 ${
+                      isActive ? activeLinkClass : inactiveLinkClass
                     }`}
                   >
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-pill"
+                        transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                        className="absolute inset-0 rounded-lg bg-indigo-50/90 dark:bg-indigo-500/15 border border-indigo-200/60 dark:border-indigo-500/25 -z-10"
+                      />
+                    )}
                     {item.label}
                   </button>
                 );
@@ -444,7 +458,18 @@ export default function App() {
             </div>
 
             {/* Right Side Actions */}
-            <div className="hidden md:flex items-center space-x-4">
+            <div className="hidden md:flex items-center space-x-3">
+              <button
+                type="button"
+                onClick={() => setIsCommandOpen(true)}
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-stone-100/80 dark:bg-stone-900/80 hover:bg-stone-200/70 dark:hover:bg-stone-800/90 border border-stone-200/80 dark:border-stone-800 text-xs text-stone-500 dark:text-stone-400 transition-all"
+                title="Open Command Palette (⌘K / Ctrl+K)"
+                aria-label="Open Command Palette"
+              >
+                <Search className="w-3.5 h-3.5 text-stone-400" />
+                <span className="hidden lg:inline">Search...</span>
+                <kbd className="kbd-badge">⌘K</kbd>
+              </button>
               <button
                 onClick={toggleTheme}
                 className={`p-2 rounded-lg transition-colors ${textColor} hover:bg-stone-100 dark:hover:bg-stone-800`}
@@ -500,12 +525,22 @@ export default function App() {
               )}
             </div>
 
-            <button 
-              className={`md:hidden ${logoText}`}
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-            >
-              {isMenuOpen ? <X /> : <Menu />}
-            </button>
+            <div className="flex items-center gap-2 md:hidden">
+              <button
+                type="button"
+                onClick={() => setIsCommandOpen(true)}
+                className={`p-2 rounded-lg ${logoText} hover:bg-stone-100 dark:hover:bg-stone-800 transition`}
+                aria-label="Search commands and notes"
+              >
+                <Search className="w-5 h-5" />
+              </button>
+              <button 
+                className={logoText}
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+              >
+                {isMenuOpen ? <X /> : <Menu />}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -648,24 +683,51 @@ export default function App() {
         )}
         
         <ErrorBoundary>
-          <Suspense fallback={<div className="pt-28 pb-12 text-center text-stone-500 dark:text-stone-400 font-medium">Loading NoteHub workspace...</div>}>
-            <Routes>
-              <Route path="/" element={<LandingPage isLoggedIn={isLoggedIn} userProfile={userProfile} onNoteClick={handleNoteClick} />} />
-              <Route path="/login" element={<LoginPage onLoginSuccess={handleLoginSuccess} />} />
-              <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
-              <Route path="/profile" element={<ProtectedRoute isAllowed={isLoggedIn}><ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} /></ProtectedRoute>} />
-              <Route path="/collab" element={<ProtectedRoute isAllowed={isLoggedIn}><CollaborationPage userProfile={userProfile} /></ProtectedRoute>} />
-              <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} refreshUserProfile={refreshUserProfile} /></ProtectedRoute>} />
-              <Route path="/career" element={<ProtectedRoute isAllowed={isLoggedIn}><CareerGuidance userProfile={userProfile} /></ProtectedRoute>} />
-              <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
-              <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
-              <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} userProfile={userProfile} onRateUpdate={handleRateNote} /></ProtectedRoute>} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+          <Suspense fallback={<PageSuspenseFallback />}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.7 }}
+            >
+              <Routes>
+                <Route path="/" element={<LandingPage isLoggedIn={isLoggedIn} userProfile={userProfile} onNoteClick={handleNoteClick} />} />
+                <Route path="/login" element={<LoginPage onLoginSuccess={handleLoginSuccess} />} />
+                <Route path="/notes" element={<VerifiedNotesPage notes={notes} onVerify={handleVerifyNote} onDownload={handleDownloadNote} userProfile={userProfile} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onRateUpdate={handleRateNote} initialNote={selectedNote} onClearInitialNote={() => setSelectedNote(null)} refreshUserProfile={refreshUserProfile} />} />
+                <Route path="/profile" element={<ProtectedRoute isAllowed={isLoggedIn}><ProfilePage userProfile={userProfile} onProfileUpdate={handleProfileUpdate} /></ProtectedRoute>} />
+                <Route path="/collab" element={<ProtectedRoute isAllowed={isLoggedIn}><CollaborationPage userProfile={userProfile} /></ProtectedRoute>} />
+                <Route path="/gamify" element={<ProtectedRoute isAllowed={isLoggedIn}><GamificationPage leaderboard={leaderboard} userProfile={userProfile} onAddNote={handleAddNote} refreshUserProfile={refreshUserProfile} /></ProtectedRoute>} />
+                <Route path="/career" element={<ProtectedRoute isAllowed={isLoggedIn}><CareerGuidance userProfile={userProfile} /></ProtectedRoute>} />
+                <Route path="/pyq" element={<ProtectedRoute isAllowed={isLoggedIn}><PYQAnalyzer /></ProtectedRoute>} />
+                <Route path="/assessments" element={<ProtectedRoute isAllowed={isLoggedIn}><AssessmentAI /></ProtectedRoute>} />
+                <Route path="/admin" element={<ProtectedRoute isAllowed={isLoggedIn && (userProfile as any)?.role === 'admin'} redirectTo="/"><AdminModerationPage notes={notes} onVerify={handleVerifyNote} onDeleteNote={handleDeleteNote} userProfile={userProfile} onRateUpdate={handleRateNote} /></ProtectedRoute>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </motion.div>
           </Suspense>
         </ErrorBoundary>
 
-      
+      <CommandPalette
+        isOpen={isCommandOpen}
+        onOpenChange={setIsCommandOpen}
+        isLoggedIn={isLoggedIn}
+        userProfile={userProfile}
+        notes={notes}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onNavigate={(item) => {
+          if (item.public || isLoggedIn || item.id === 'login') {
+            navigateTo(item.id);
+          } else {
+            setPromptMessage(item.prompt || "Please login to access this feature.");
+            setShowLoginPrompt(true);
+          }
+        }}
+        onNoteClick={handleNoteClick}
+        onUploadNote={() => navigate('/notes?upload=1')}
+        onLogout={handleLogout}
+      />
+
       {/* Login Prompt Modal */}
       <LoginPromptModal 
         isOpen={showLoginPrompt} 

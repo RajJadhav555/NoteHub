@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { User, Mail, Book, Calendar, Award, Star, Save, Shield, Clock } from "lucide-react/dist/esm/lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { usersAPI } from "../services/api";
 import { API_BASE_URL, getAuthHeaders } from "../config/env";
 
@@ -94,13 +95,13 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
 
             <div className="grid grid-cols-2 gap-4 border-t border-stone-100 dark:border-stone-800 pt-6">
               <div>
-                <div className="text-2xl font-bold text-stone-900 dark:text-white">
+                <div className="text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-white">
                   {userProfile.points || 0}
                 </div>
                 <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">Points</div>
               </div>
               <div>
-                <div className="text-2xl font-bold text-stone-900 dark:text-white">
+                <div className="text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-white">
                   {userProfile.verifiedNotes ?? userProfile.verified_notes ?? 0}
                 </div>
                 <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">Verified Notes</div>
@@ -428,18 +429,26 @@ export function ProfilePage({ userProfile, onProfileUpdate }) {
                 </div>
               </div>
 
-              {isEditing && (
-                <div className="flex justify-end pt-4">
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium transition shadow-lg shadow-indigo-500/20 flex items-center gap-2"
+              <AnimatePresence>
+                {isEditing && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 28 }}
+                    className="flex justify-end pt-4"
                   >
-                    <Save className="w-4 h-4" />
-                    {isLoading ? "Saving..." : "Save Changes"}
-                  </button>
-                </div>
-              )}
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium transition shadow-lg shadow-indigo-500/20 flex items-center gap-2"
+                    >
+                      <Save className="w-4 h-4" />
+                      {isLoading ? "Saving..." : "Save Changes"}
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </form>
           </div>
 

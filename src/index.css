@@ -131,3 +131,74 @@ body {
 .dark .flare-glow-text {
   color: theme('colors.indigo.400');
 }
+
+/* --- Linear & Stripe Tactile Design Tokens --- */
+@layer utilities {
+  .surface-glass {
+    @apply bg-white/80 dark:bg-stone-950/75 backdrop-blur-xl saturate-150;
+  }
+
+  .hairline-border {
+    @apply border border-stone-200/70 dark:border-stone-800/80;
+  }
+
+  .kbd-badge {
+    @apply inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md font-mono text-[11px] font-medium tracking-tight
+      bg-stone-100/90 dark:bg-stone-800/90 text-stone-500 dark:text-stone-400
+      border border-stone-200/80 dark:border-stone-700/80 shadow-[0_1px_0_rgba(0,0,0,0.04)];
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(228, 228, 231, 0.55) 25%,
+    rgba(244, 244, 245, 0.95) 50%,
+    rgba(228, 228, 231, 0.55) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(39, 39, 42, 0.65) 25%,
+    rgba(63, 63, 70, 0.85) 50%,
+    rgba(39, 39, 42, 0.65) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+/* Radial spotlight hover surface */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(99, 102, 241, 0.10),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.dark .spotlight-card::before {
+  background: radial-gradient(
+    420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(139, 92, 246, 0.16),
+    transparent 60%
+  );
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
